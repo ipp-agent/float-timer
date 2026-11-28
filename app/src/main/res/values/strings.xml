@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">悬浮计时器</string>
+    <string name="mode_countdown">倒计时</string>
+    <string name="mode_stopwatch">秒表</string>
+    <string name="mode_pomodoro">番茄钟</string>
+    <string name="start">开始</string>
+    <string name="pause">暂停</string>
+    <string name="reset">重置</string>
+    <string name="lap">计次</string>
+    <string name="grant_permission">授予悬浮窗权限</string>
+    <string name="permission_ok">✓ 悬浮窗权限已授予</string>
+    <string name="permission_missing">✗ 需要悬浮窗权限才能显示浮窗</string>
+    <string name="start_overlay">启动悬浮窗</string>
+    <string name="stop_overlay">关闭悬浮窗</string>
+</resources>
