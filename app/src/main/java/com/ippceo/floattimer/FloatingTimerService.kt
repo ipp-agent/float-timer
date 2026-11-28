@@ -7,7 +7,6 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
-import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.media.AudioManager
@@ -24,9 +23,6 @@ import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
-import android.widget.Button
-import android.widget.ProgressBar
-import android.widget.TextView
 import kotlin.math.abs
 
 /** Foreground service that owns the draggable overlay window and drives the timer. */
@@ -47,16 +43,11 @@ class FloatingTimerService : Service() {
     private val accentColor = Color.parseColor("#6C8CFF")
     private val warnColor = Color.parseColor("#FF7A90")
     private val textColor = Color.parseColor("#F4F5FA")
+    private val lightText = Color.parseColor("#1C2233")
     private var windowManager: WindowManager? = null
     private var overlayView: View? = null
     private var layoutParams: WindowManager.LayoutParams? = null
-    private var expanded = false
     private var lastSecond = -1L
-    private var themedDark: Boolean? = null
-
-    private val mutedDark = Color.parseColor("#969DB4")
-    private val mutedLight = Color.parseColor("#6C748C")
-    private val lightText = Color.parseColor("#1C2233")
 
     private var downRawX = 0f
     private var downRawY = 0f
@@ -208,7 +199,6 @@ class FloatingTimerService : Service() {
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         val view = LayoutInflater.from(this).inflate(R.layout.overlay, null)
         overlayView = view
-        view.alpha = TimerStore.overlayAlpha.coerceIn(0, 100) / 100f
 
         val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
@@ -231,27 +221,15 @@ class FloatingTimerService : Service() {
         }
 
         windowManager!!.addView(view, layoutParams)
-        view.findViewById<View>(R.id.collapsedContainer).setOnClickListener { setExpanded(true) }
         attachTouch(view)
-        bindOverlayButtons(view)
         updateOverlay()
         view.post { clampIntoBounds(view) }
     }
 
-    private fun setExpanded(value: Boolean) {
-        expanded = value
-        val view = overlayView ?: return
-        view.findViewById<View>(R.id.collapsedContainer).visibility = if (value) View.GONE else View.VISIBLE
-        view.findViewById<View>(R.id.expandedContainer).visibility = if (value) View.VISIBLE else View.GONE
-        view.post {
-            if (value) clampIntoBounds(view) else snapToEdge(view)
-        }
-    }
-
     private fun attachTouch(view: View) {
         val listener = View.OnTouchListener { _, event ->
-            val root = overlayView ?: return@OnTouchListener false
-            val params = layoutParams ?: return@OnTouchListener false
+            val root = overlayView ?: return@OnTouchListener true
+            val params = layoutParams ?: return@OnTouchListener true
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
                     downRawX = event.rawX
@@ -259,7 +237,7 @@ class FloatingTimerService : Service() {
                     startX = params.x
                     startY = params.y
                     moved = false
-                    false
+                    true
                 }
                 MotionEvent.ACTION_MOVE -> {
                     val dx = (event.rawX - downRawX).toInt()
@@ -270,19 +248,16 @@ class FloatingTimerService : Service() {
                         params.y = startY + dy
                         runCatching { windowManager?.updateViewLayout(root, params) }
                     }
-                    moved
+                    true
                 }
                 MotionEvent.ACTION_UP -> {
                     if (moved) snapToEdge(root)
-                    moved
+                    true
                 }
-                else -> false
+                else -> true
             }
         }
         view.setOnTouchListener(listener)
-        // collapsedContainer 是可点击的，必须单独挂触摸监听，否则拖动事件会被点击消费
-        view.findViewById<View>(R.id.collapsedContainer).setOnTouchListener(listener)
-        view.findViewById<View>(R.id.expandedContainer).setOnTouchListener(listener)
     }
 
     /** Stick the window to the nearest horizontal edge and keep it fully on screen. */
@@ -320,128 +295,24 @@ class FloatingTimerService : Service() {
         TimerStore.save()
     }
 
-    private fun bindOverlayButtons(view: View) {
-        view.findViewById<Button>(R.id.btnOToggle).setOnClickListener {
-            TimerStore.toggle()
-            updateOverlay()
-        }
-        view.findViewById<Button>(R.id.btnOReset).setOnClickListener {
-            TimerStore.reset()
-            updateOverlay()
-        }
-        view.findViewById<Button>(R.id.btnOLap).setOnClickListener {
-            TimerStore.addLap()
-            updateOverlay()
-        }
-        view.findViewById<Button>(R.id.btnOMinus).setOnClickListener {
-            TimerStore.adjustMinutes(-1)
-            updateOverlay()
-        }
-        view.findViewById<Button>(R.id.btnOPlus).setOnClickListener {
-            TimerStore.adjustMinutes(1)
-            updateOverlay()
-        }
-        view.findViewById<Button>(R.id.btnOModeCountdown).setOnClickListener {
-            TimerStore.switchMode(TimerMode.COUNTDOWN); updateOverlay()
-        }
-        view.findViewById<Button>(R.id.btnOModeStopwatch).setOnClickListener {
-            TimerStore.switchMode(TimerMode.STOPWATCH); updateOverlay()
-        }
-        view.findViewById<Button>(R.id.btnOModePomodoro).setOnClickListener {
-            TimerStore.switchMode(TimerMode.POMODORO); updateOverlay()
-        }
-        view.findViewById<Button>(R.id.btnOMinimize).setOnClickListener { setExpanded(false) }
-        view.findViewById<Button>(R.id.btnOClose).setOnClickListener { stopSelf() }
-    }
-
     private fun updateOverlay() {
         val view = overlayView ?: return
+        val pill = view.findViewById<MarqueePillView>(R.id.marqueePill) ?: return
         val dark = TimerStore.darkTheme
-        view.alpha = TimerStore.overlayAlpha.coerceIn(0, 100) / 100f
-        applyOverlayTheme(view, dark)
+        pill.setTheme(dark)
+        // 透明度只作用于背景：255 表示保持基础不透明度，0 表示背景完全透明
+        pill.setBackgroundAlpha(TimerStore.overlayAlpha.coerceIn(0, 100) * 255 / 100)
+
         val snapshot = TimerStore.snapshot()
         val timeColor = when {
             snapshot.finished -> warnColor
             snapshot.running -> accentColor
             else -> if (dark) textColor else lightText
         }
-        view.findViewById<TextView>(R.id.tvCollapsedTime).apply {
-            text = snapshot.text
-            setTextColor(timeColor)
-        }
-        view.findViewById<TextView>(R.id.tvExpandedTime).apply {
-            text = snapshot.text
-            setTextColor(timeColor)
-        }
-        view.findViewById<TextView>(R.id.tvExpandedSub).text = snapshot.sub
-        view.findViewById<ProgressBar>(R.id.pbExpanded).apply {
-            progress = (snapshot.progress * 100).toInt().coerceIn(0, 100)
-            visibility = if (TimerStore.mode == TimerMode.STOPWATCH) View.GONE else View.VISIBLE
-        }
-        view.findViewById<Button>(R.id.btnOToggle).text = if (snapshot.running) "暂停" else "开始"
-        view.findViewById<Button>(R.id.btnOLap).visibility =
-            if (TimerStore.mode == TimerMode.STOPWATCH) View.VISIBLE else View.GONE
-        val canAdjust = TimerStore.mode != TimerMode.STOPWATCH
-        view.findViewById<Button>(R.id.btnOMinus).visibility = if (canAdjust) View.VISIBLE else View.GONE
-        view.findViewById<Button>(R.id.btnOPlus).visibility = if (canAdjust) View.VISIBLE else View.GONE
-        styleOverlayModeButtons(view, dark)
+        pill.setTextColor(timeColor)
+        pill.setTime(snapshot.text)
+        pill.setMarquee(TimerStore.secondProgress(), TimerStore.marqueeColor, TimerStore.marqueeGradient)
     }
-
-    /** 悬浮窗跟随深色 / 浅色主题，切换主题后无需重启浮窗即可生效。 */
-    private fun applyOverlayTheme(view: View, dark: Boolean) {
-        if (themedDark == dark) return
-        themedDark = dark
-        val background = if (dark) R.drawable.overlay_bg else R.drawable.overlay_bg_light
-        view.findViewById<View>(R.id.collapsedContainer).setBackgroundResource(background)
-        view.findViewById<View>(R.id.expandedContainer).setBackgroundResource(background)
-        view.findViewById<TextView>(R.id.dragHandle)
-            .setTextColor(if (dark) accentColor else Color.parseColor("#4F6EF0"))
-        view.findViewById<TextView>(R.id.tvExpandedSub)
-            .setTextColor(if (dark) mutedDark else mutedLight)
-        val normalBackground = normalButtonColor(dark)
-        val normalText = normalButtonTextColor(dark)
-        listOf(
-            R.id.btnOToggle, R.id.btnOReset, R.id.btnOLap, R.id.btnOMinus,
-            R.id.btnOPlus, R.id.btnOMinimize, R.id.btnOClose
-        ).forEach { id ->
-            view.findViewById<Button>(id).apply {
-                setBackgroundColor(normalBackground)
-                setTextColor(normalText)
-            }
-        }
-        view.findViewById<ProgressBar>(R.id.pbExpanded).progressBackgroundTintList =
-            ColorStateList.valueOf(if (dark) 0x33FFFFFF else 0x22000000)
-        // 主题变化后强制重新计算模式按钮高亮色
-        listOf(R.id.btnOModeCountdown, R.id.btnOModeStopwatch, R.id.btnOModePomodoro)
-            .forEach { view.findViewById<Button>(it).tag = null }
-    }
-
-    /** 当前模式的标签按钮用强调色高亮，其余使用主题底色。 */
-    private fun styleOverlayModeButtons(view: View, dark: Boolean) {
-        val accent = if (dark) accentColor else Color.parseColor("#4F6EF0")
-        val normalBackground = normalButtonColor(dark)
-        val normalText = normalButtonTextColor(dark)
-        listOf(
-            R.id.btnOModeCountdown to TimerMode.COUNTDOWN,
-            R.id.btnOModeStopwatch to TimerMode.STOPWATCH,
-            R.id.btnOModePomodoro to TimerMode.POMODORO
-        ).forEach { (id, mode) ->
-            val active = TimerStore.mode == mode
-            view.findViewById<Button>(id).apply {
-                if (tag != active) {
-                    tag = active
-                    setBackgroundColor(if (active) accent else normalBackground)
-                    setTextColor(if (active) Color.WHITE else normalText)
-                }
-            }
-        }
-    }
-
-    private fun normalButtonColor(dark: Boolean): Int =
-        if (dark) Color.parseColor("#2A2F42") else Color.parseColor("#E4E7F2")
-
-    private fun normalButtonTextColor(dark: Boolean): Int =
-        if (dark) Color.parseColor("#E4E7F2") else Color.parseColor("#2A3147")
 
     /* ---------------- alerts ---------------- */
 

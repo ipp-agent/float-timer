@@ -34,6 +34,8 @@ object TimerStore {
     private const val DEFAULT_COUNTDOWN_MINUTES = 25
     internal const val MAX_MINUTES = 180
     private const val MIN_ALPHA = 0
+    // ARGB：亮青色（#3AD6FF）。用纯 Int 字面量，避免 TimerStore 类初始化依赖 Android 框架，保证可在 JVM 单测。
+    private val DEFAULT_MARQUEE_COLOR = 0xFF3AD6FF.toInt()
 
     private lateinit var prefs: SharedPreferences
 
@@ -64,10 +66,12 @@ object TimerStore {
     var vibration: Boolean = true
     var notifications: Boolean = true
     var autoStart: Boolean = true
-    var darkTheme: Boolean = true
+    var darkTheme: Boolean = false
     var overlayX: Int = 0
     var overlayY: Int = 120
     var overlayAlpha: Int = 100
+    var marqueeColor: Int = DEFAULT_MARQUEE_COLOR
+    var marqueeGradient: Boolean = true
 
     fun load(context: Context) {
         prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -96,10 +100,12 @@ object TimerStore {
         vibration = prefs.getBoolean("vibration", true)
         notifications = prefs.getBoolean("notifications", true)
         autoStart = prefs.getBoolean("autoStart", true)
-        darkTheme = prefs.getBoolean("darkTheme", true)
+        darkTheme = prefs.getBoolean("darkTheme", false)
         overlayX = prefs.getInt("overlayX", 0)
         overlayY = prefs.getInt("overlayY", 120)
         overlayAlpha = prefs.getInt("overlayAlpha", 100)
+        marqueeColor = prefs.getInt("marqueeColor", DEFAULT_MARQUEE_COLOR)
+        marqueeGradient = prefs.getBoolean("marqueeGradient", true)
     }
 
     fun save() {
@@ -128,6 +134,8 @@ object TimerStore {
             .putInt("overlayX", overlayX)
             .putInt("overlayY", overlayY)
             .putInt("overlayAlpha", overlayAlpha)
+            .putInt("marqueeColor", marqueeColor)
+            .putBoolean("marqueeGradient", marqueeGradient)
             .apply()
     }
 
@@ -289,6 +297,9 @@ object TimerStore {
         save()
     }
 
+    /** 浮窗边框跑马灯进度：当前分钟内已走过的比例（0~1），一圈正好一分钟。 */
+    fun secondProgress(): Float = ((nowProvider() % 60_000L) / 60_000f).coerceIn(0f, 1f)
+
     /** Extend or shorten the current countdown / pomodoro phase by whole minutes. */
     fun adjustMinutes(delta: Int) {
         if (mode == TimerMode.STOPWATCH) return
@@ -382,10 +393,12 @@ object TimerStore {
         vibration = true
         notifications = true
         autoStart = true
-        darkTheme = true
+        darkTheme = false
         overlayX = 0
         overlayY = 120
         overlayAlpha = 100
+        marqueeColor = DEFAULT_MARQUEE_COLOR
+        marqueeGradient = true
         nowProvider = { System.currentTimeMillis() }
     }
 }

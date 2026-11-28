@@ -5,6 +5,7 @@ import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.media.AudioManager
 import android.media.ToneGenerator
 import android.net.Uri
@@ -18,6 +19,7 @@ import android.view.WindowInsets
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.SeekBar
 import android.widget.Switch
 import android.widget.TextView
@@ -52,6 +54,20 @@ class MainActivity : Activity() {
         R.id.btnRepeat3 to 3,
         R.id.btnRepeat5 to 5,
         R.id.btnRepeatLoop to 0
+    )
+
+    /** 浮窗边框跑马灯可选颜色（与 TimerStore 默认色 #3AD6FF 保持一致，索引 1）。 */
+    private val marqueeColors = intArrayOf(
+        Color.parseColor("#6C8CFF"),
+        Color.parseColor("#3AD6FF"),
+        Color.parseColor("#39D98A"),
+        Color.parseColor("#FFD23F"),
+        Color.parseColor("#FF7A90"),
+        Color.parseColor("#B07CFF")
+    )
+    private val swatchIds = listOf(
+        R.id.swatch1, R.id.swatch2, R.id.swatch3,
+        R.id.swatch4, R.id.swatch5, R.id.swatch6
     )
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -143,6 +159,7 @@ class MainActivity : Activity() {
         }
 
         alphaBarSetup()
+        marqueeSwatchSetup()
 
         findViewById<Button>(R.id.btnModeCountdown).setOnClickListener { TimerStore.switchMode(TimerMode.COUNTDOWN); refreshUi() }
         findViewById<Button>(R.id.btnModeStopwatch).setOnClickListener { TimerStore.switchMode(TimerMode.STOPWATCH); refreshUi() }
@@ -157,6 +174,7 @@ class MainActivity : Activity() {
             TimerStore.save()
             recreate()
         }
+        bindSwitch(R.id.swMarqueeGradient) { TimerStore.marqueeGradient = it }
 
         findViewById<Button>(R.id.btnApplyCountdown).setOnClickListener {
             val mins = parseInt(findViewById<EditText>(R.id.etCountdown).text.toString(), 25, 1, TimerStore.MAX_MINUTES)
@@ -206,6 +224,7 @@ class MainActivity : Activity() {
             R.id.swNotifications -> TimerStore.notifications
             R.id.swAutoStart -> TimerStore.autoStart
             R.id.swDark -> TimerStore.darkTheme
+            R.id.swMarqueeGradient -> TimerStore.marqueeGradient
             else -> false
         }
         switch.setOnCheckedChangeListener { _, checked ->
@@ -242,6 +261,7 @@ class MainActivity : Activity() {
         }
         findViewById<SeekBar>(R.id.sbAlpha).progress = TimerStore.overlayAlpha
         findViewById<TextView>(R.id.tvAlphaValue).text = "${TimerStore.overlayAlpha}%"
+        refreshMarqueeSwatches()
 
         listOf(
             R.id.btnModeCountdown to TimerMode.COUNTDOWN,
@@ -279,6 +299,43 @@ class MainActivity : Activity() {
 
             override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
         })
+    }
+
+    /** 跑马灯颜色色板：点击即保存，实时同步到悬浮窗（Service 每 250ms 读取一次）。 */
+    private fun marqueeSwatchSetup() {
+        swatchIds.forEachIndexed { index, id ->
+            val swatch = findViewById<FrameLayout>(id)
+            val color = marqueeColors[index]
+            swatch.background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(color)
+            }
+            swatch.setOnClickListener {
+                TimerStore.marqueeColor = color
+                TimerStore.save()
+                refreshMarqueeSwatches()
+            }
+        }
+    }
+
+    private fun refreshMarqueeSwatches() {
+        swatchIds.forEachIndexed { index, id ->
+            val swatch = findViewById<FrameLayout>(id)
+            val color = marqueeColors[index]
+            val selected = TimerStore.marqueeColor == color
+            (swatch.getChildAt(0) as? TextView)?.apply {
+                visibility = if (selected) View.VISIBLE else View.GONE
+                // 浅色背景用深色对勾，保证可见性
+                setTextColor(if (isLightColor(color)) Color.parseColor("#1C2233") else Color.WHITE)
+            }
+        }
+    }
+
+    private fun isLightColor(color: Int): Boolean {
+        val r = Color.red(color)
+        val g = Color.green(color)
+        val b = Color.blue(color)
+        return (0.299 * r + 0.587 * g + 0.114 * b) > 170.0
     }
 
     private fun colorButton(id: Int, selected: Boolean) {
