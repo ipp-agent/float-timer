@@ -3,8 +3,8 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-// 组织签名密钥：CI 从 organization secrets 读取 SHARED_KEYSTORE_BASE64 / SHARED_KEYSTORE_PASSWORD /
-// SHARED_KEY_ALIAS / SHARED_KEY_PASSWORD，解码后注入以下环境变量；本地不设置则自动回退 debug 签名。
+// 组织签名密钥：CI 从 organization secrets 读取 KEYSTORE_BASE64 / KEYSTORE_PASSWORD /
+// KEY_ALIAS / KEY_PASSWORD，解码后注入以下环境变量；本地不设置则自动回退 debug 签名。
 //   KEYSTORE_FILE      签名文件路径（CI 中由 Secret 解码到临时目录）
 //   KEYSTORE_PASSWORD  签名文件密码
 //   KEY_ALIAS          密钥别名

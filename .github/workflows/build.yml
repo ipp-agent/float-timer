@@ -30,22 +30,22 @@ jobs:
       - name: Make Gradle wrapper executable
         run: chmod +x ./gradlew
 
-      # 签名密钥统一使用 organization secrets（ipp-agent 组织级共享密钥 SHARED_*）。
+      # 签名密钥统一使用 organization secrets：KEYSTORE_BASE64 / KEYSTORE_PASSWORD / KEY_ALIAS / KEY_PASSWORD
       - name: Prepare signing keystore
         env:
-          SHARED_KEYSTORE_BASE64: ${{ secrets.SHARED_KEYSTORE_BASE64 }}
-          SHARED_KEYSTORE_PASSWORD: ${{ secrets.SHARED_KEYSTORE_PASSWORD }}
-          SHARED_KEY_ALIAS: ${{ secrets.SHARED_KEY_ALIAS }}
-          SHARED_KEY_PASSWORD: ${{ secrets.SHARED_KEY_PASSWORD }}
+          SECRET_KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          SECRET_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          SECRET_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          SECRET_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           set -e
-          B64=$(printf '%s' "$SHARED_KEYSTORE_BASE64" | tr -d '[:space:]')
-          STORE_PASS=$(printf '%s' "$SHARED_KEYSTORE_PASSWORD" | tr -d '[:space:]')
-          ALIAS=$(printf '%s' "$SHARED_KEY_ALIAS" | tr -d '[:space:]')
-          KEY_PASS=$(printf '%s' "$SHARED_KEY_PASSWORD" | tr -d '[:space:]')
+          B64=$(printf '%s' "$SECRET_KEYSTORE_BASE64" | tr -d '[:space:]')
+          STORE_PASS=$(printf '%s' "$SECRET_KEYSTORE_PASSWORD" | tr -d '[:space:]')
+          ALIAS=$(printf '%s' "$SECRET_KEY_ALIAS" | tr -d '[:space:]')
+          KEY_PASS=$(printf '%s' "$SECRET_KEY_PASSWORD" | tr -d '[:space:]')
           if [ -z "$B64" ]; then
             if [[ "${{ github.ref }}" == refs/tags/* ]]; then
-              echo "::error::读取不到组织签名密钥 SHARED_KEYSTORE_BASE64，请检查 organization secrets 的仓库授权范围，已阻止产出 debug 签名包"
+              echo "::error::读取不到组织签名密钥 KEYSTORE_BASE64，请检查 organization secrets 的仓库授权范围，已阻止产出 debug 签名包"
               exit 1
             else
               echo "::warning::未读取到组织签名密钥，本次构建回退 debug 签名（仅用于验证，不会发布）"
@@ -65,10 +65,10 @@ jobs:
             if check_key "$KEY_PASS"; then
               echo "组织签名密钥校验通过"
             elif check_key "$STORE_PASS"; then
-              echo "SHARED_KEY_PASSWORD 无法解锁私钥，已改用 keystore 密码作为密钥密码（PKCS12 两者必须一致）"
+              echo "KEY_PASSWORD 无法解锁私钥，已改用 keystore 密码作为密钥密码（PKCS12 两者必须一致）"
               KEY_PASS="$STORE_PASS"
             else
-              echo "::error::SHARED_KEY_PASSWORD 与 keystore 密码均无法解锁私钥，请检查 SHARED_KEY_PASSWORD"
+              echo "::error::KEY_PASSWORD 与 keystore 密码均无法解锁私钥，请检查 KEY_PASSWORD"
               exit 1
             fi
             echo "KEYSTORE_FILE=$KEYSTORE_PATH" >> "$GITHUB_ENV"
