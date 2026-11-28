@@ -46,6 +46,7 @@ class TimerDialView @JvmOverloads constructor(
 
         val stroke = maxOf(4f, radius * 0.09f)
         bgPaint.strokeWidth = stroke
+        bgPaint.color = if (darkMode) Color.parseColor("#33FFFFFF") else Color.parseColor("#221C2233")
         fgPaint.strokeWidth = stroke
         fgPaint.color = if (finished) Color.parseColor("#FF7A90") else Color.parseColor("#6C8CFF")
 

@@ -11,8 +11,8 @@ android {
         applicationId = "com.ippceo.floattimer"
         minSdk = 24
         targetSdk = 35
-        versionCode = 5
-        versionName = "1.2.2"
+        versionCode = 6
+        versionName = "1.2.3"
     }
 
     buildTypes {
@@ -26,7 +26,7 @@ android {
         }
     }
 
-    // 输出包名带上软件名与版本号，例如 FloatTimer-v1.2.2.apk
+    // 输出包名带上软件名与版本号，例如 FloatTimer-v1.2.3.apk
     applicationVariants.all {
         val apkName = "FloatTimer-v${versionName}.apk"
         outputs.forEach { output ->

@@ -4,10 +4,15 @@ import android.content.Context
 import android.content.SharedPreferences
 import kotlin.math.max
 
-enum class TimerMode { COUNTDOWN, STOPWATCH, POMODORO }
+enum class TimerMode(val label: String) {
+    COUNTDOWN("倒计时"), STOPWATCH("秒表"), POMODORO("番茄钟")
+}
 enum class PomodoroPhase(val label: String) {
     WORK("专注时间"), SHORT("短休息"), LONG("长休息")
 }
+
+/** 计时结束时的桌面通知文案，随当前模式变化。 */
+data class CompletionMessage(val title: String, val text: String)
 
 data class TimerSnapshot(
     val text: String,
@@ -28,7 +33,7 @@ object TimerStore {
     private const val PREFS = "floattimer_state"
     private const val DEFAULT_COUNTDOWN_MINUTES = 25
     internal const val MAX_MINUTES = 180
-    private const val MIN_ALPHA = 40
+    private const val MIN_ALPHA = 0
 
     private lateinit var prefs: SharedPreferences
 
@@ -151,6 +156,28 @@ object TimerStore {
             finished = !running && ms <= 0L,
             running = running
         )
+    }
+
+    /** 依据当前模式与阶段生成结束提醒文案，三种计时方式各不相同。 */
+    fun completionMessage(): CompletionMessage = when (mode) {
+        TimerMode.COUNTDOWN -> {
+            val total = repeatTotal
+            when {
+                total == 0 -> CompletionMessage("倒计时结束", "第 ${repeatIndex.coerceAtLeast(1)} 轮完成，循环继续")
+                total > 1 && repeatIndex in 1 until total ->
+                    CompletionMessage("第 $repeatIndex/$total 轮结束", "下一轮 $countdownMinutes 分钟")
+                total > 1 -> CompletionMessage("倒计时结束", "已完成 $total 轮倒计时")
+                else -> CompletionMessage("倒计时结束", "时间到，休息一下吧")
+            }
+        }
+        TimerMode.POMODORO -> {
+            if (phase == PomodoroPhase.WORK) {
+                CompletionMessage("休息结束", "开始专注 ${phaseMinutes[PomodoroPhase.WORK] ?: 25} 分钟")
+            } else {
+                CompletionMessage("专注结束", "接下来：${phase.label} ${phaseMinutes[phase] ?: 0} 分钟")
+            }
+        }
+        TimerMode.STOPWATCH -> CompletionMessage("秒表", "")
     }
 
     private fun countdownSubtitle(): String {

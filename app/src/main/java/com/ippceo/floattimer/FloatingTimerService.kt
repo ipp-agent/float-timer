@@ -7,6 +7,7 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.media.AudioManager
@@ -51,6 +52,11 @@ class FloatingTimerService : Service() {
     private var layoutParams: WindowManager.LayoutParams? = null
     private var expanded = false
     private var lastSecond = -1L
+    private var themedDark: Boolean? = null
+
+    private val mutedDark = Color.parseColor("#969DB4")
+    private val mutedLight = Color.parseColor("#6C748C")
+    private val lightText = Color.parseColor("#1C2233")
 
     private var downRawX = 0f
     private var downRawY = 0f
@@ -139,7 +145,7 @@ class FloatingTimerService : Service() {
 
         builder
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle("FloatTimer 悬浮计时器")
+            .setContentTitle("FloatTimer · ${TimerStore.mode.label}")
             .setContentText("${snapshot.text} · ${snapshot.sub}")
             .setContentIntent(openApp)
             .setOngoing(true)
@@ -179,13 +185,11 @@ class FloatingTimerService : Service() {
             @Suppress("DEPRECATION")
             Notification.Builder(this)
         }
+        val message = TimerStore.completionMessage()
         builder
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(if (TimerStore.mode == TimerMode.POMODORO) "进入下一阶段" else "计时结束")
-            .setContentText(
-                if (TimerStore.mode == TimerMode.POMODORO) "现在是：${TimerStore.phase.label}"
-                else "时间到，休息一下吧"
-            )
+            .setContentTitle(message.title)
+            .setContentText(message.text)
             .setContentIntent(openApp)
             .setCategory(Notification.CATEGORY_ALARM)
             .setAutoCancel(true)
@@ -204,7 +208,7 @@ class FloatingTimerService : Service() {
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         val view = LayoutInflater.from(this).inflate(R.layout.overlay, null)
         overlayView = view
-        view.alpha = TimerStore.overlayAlpha.coerceIn(40, 100) / 100f
+        view.alpha = TimerStore.overlayAlpha.coerceIn(0, 100) / 100f
 
         val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
@@ -352,12 +356,14 @@ class FloatingTimerService : Service() {
 
     private fun updateOverlay() {
         val view = overlayView ?: return
-        view.alpha = TimerStore.overlayAlpha.coerceIn(40, 100) / 100f
+        val dark = TimerStore.darkTheme
+        view.alpha = TimerStore.overlayAlpha.coerceIn(0, 100) / 100f
+        applyOverlayTheme(view, dark)
         val snapshot = TimerStore.snapshot()
         val timeColor = when {
             snapshot.finished -> warnColor
             snapshot.running -> accentColor
-            else -> textColor
+            else -> if (dark) textColor else lightText
         }
         view.findViewById<TextView>(R.id.tvCollapsedTime).apply {
             text = snapshot.text
@@ -378,7 +384,64 @@ class FloatingTimerService : Service() {
         val canAdjust = TimerStore.mode != TimerMode.STOPWATCH
         view.findViewById<Button>(R.id.btnOMinus).visibility = if (canAdjust) View.VISIBLE else View.GONE
         view.findViewById<Button>(R.id.btnOPlus).visibility = if (canAdjust) View.VISIBLE else View.GONE
+        styleOverlayModeButtons(view, dark)
     }
+
+    /** 悬浮窗跟随深色 / 浅色主题，切换主题后无需重启浮窗即可生效。 */
+    private fun applyOverlayTheme(view: View, dark: Boolean) {
+        if (themedDark == dark) return
+        themedDark = dark
+        val background = if (dark) R.drawable.overlay_bg else R.drawable.overlay_bg_light
+        view.findViewById<View>(R.id.collapsedContainer).setBackgroundResource(background)
+        view.findViewById<View>(R.id.expandedContainer).setBackgroundResource(background)
+        view.findViewById<TextView>(R.id.dragHandle)
+            .setTextColor(if (dark) accentColor else Color.parseColor("#4F6EF0"))
+        view.findViewById<TextView>(R.id.tvExpandedSub)
+            .setTextColor(if (dark) mutedDark else mutedLight)
+        val normalBackground = normalButtonColor(dark)
+        val normalText = normalButtonTextColor(dark)
+        listOf(
+            R.id.btnOToggle, R.id.btnOReset, R.id.btnOLap, R.id.btnOMinus,
+            R.id.btnOPlus, R.id.btnOMinimize, R.id.btnOClose
+        ).forEach { id ->
+            view.findViewById<Button>(id).apply {
+                setBackgroundColor(normalBackground)
+                setTextColor(normalText)
+            }
+        }
+        view.findViewById<ProgressBar>(R.id.pbExpanded).progressBackgroundTintList =
+            ColorStateList.valueOf(if (dark) 0x33FFFFFF else 0x22000000)
+        // 主题变化后强制重新计算模式按钮高亮色
+        listOf(R.id.btnOModeCountdown, R.id.btnOModeStopwatch, R.id.btnOModePomodoro)
+            .forEach { view.findViewById<Button>(it).tag = null }
+    }
+
+    /** 当前模式的标签按钮用强调色高亮，其余使用主题底色。 */
+    private fun styleOverlayModeButtons(view: View, dark: Boolean) {
+        val accent = if (dark) accentColor else Color.parseColor("#4F6EF0")
+        val normalBackground = normalButtonColor(dark)
+        val normalText = normalButtonTextColor(dark)
+        listOf(
+            R.id.btnOModeCountdown to TimerMode.COUNTDOWN,
+            R.id.btnOModeStopwatch to TimerMode.STOPWATCH,
+            R.id.btnOModePomodoro to TimerMode.POMODORO
+        ).forEach { (id, mode) ->
+            val active = TimerStore.mode == mode
+            view.findViewById<Button>(id).apply {
+                if (tag != active) {
+                    tag = active
+                    setBackgroundColor(if (active) accent else normalBackground)
+                    setTextColor(if (active) Color.WHITE else normalText)
+                }
+            }
+        }
+    }
+
+    private fun normalButtonColor(dark: Boolean): Int =
+        if (dark) Color.parseColor("#2A2F42") else Color.parseColor("#E4E7F2")
+
+    private fun normalButtonTextColor(dark: Boolean): Int =
+        if (dark) Color.parseColor("#E4E7F2") else Color.parseColor("#2A3147")
 
     /* ---------------- alerts ---------------- */
 

@@ -362,13 +362,77 @@ class TimerStoreTest {
     }
 
     @Test
-    fun `overlay alpha is clamped to a readable range`() {
+    fun `overlay alpha accepts the full zero to hundred range`() {
         TimerStore.applyOverlayAlpha(100)
         assertEquals(100, TimerStore.overlayAlpha)
         TimerStore.applyOverlayAlpha(150)
         assertEquals(100, TimerStore.overlayAlpha)
-        TimerStore.applyOverlayAlpha(10)
-        assertEquals(40, TimerStore.overlayAlpha)
+        TimerStore.applyOverlayAlpha(37)
+        assertEquals(37, TimerStore.overlayAlpha)
+        TimerStore.applyOverlayAlpha(0)
+        assertEquals(0, TimerStore.overlayAlpha)
+        TimerStore.applyOverlayAlpha(-5)
+        assertEquals(0, TimerStore.overlayAlpha)
+    }
+
+    /* ---------------- completion notification text ---------------- */
+
+    @Test
+    fun `single countdown completion has its own notification text`() {
+        TimerStore.mode = TimerMode.COUNTDOWN
+        TimerStore.repeatTotal = 1
+        val message = TimerStore.completionMessage()
+        assertEquals("倒计时结束", message.title)
+        assertTrue(message.text.contains("休息"))
+    }
+
+    @Test
+    fun `repeating countdown notification reports finished rounds`() {
+        TimerStore.mode = TimerMode.COUNTDOWN
+        TimerStore.repeatTotal = 3
+        TimerStore.repeatIndex = 1
+        var message = TimerStore.completionMessage()
+        assertEquals("第 1/3 轮结束", message.title)
+        assertTrue(message.text.contains("下一轮"))
+
+        TimerStore.repeatIndex = 0
+        message = TimerStore.completionMessage()
+        assertEquals("倒计时结束", message.title)
+        assertTrue(message.text.contains("3 轮"))
+    }
+
+    @Test
+    fun `endless repeat notification keeps cycling`() {
+        TimerStore.mode = TimerMode.COUNTDOWN
+        TimerStore.repeatTotal = 0
+        TimerStore.repeatIndex = 2
+        val message = TimerStore.completionMessage()
+        assertEquals("倒计时结束", message.title)
+        assertTrue(message.text.contains("第 2 轮"))
+    }
+
+    @Test
+    fun `pomodoro notification text depends on the next phase`() {
+        TimerStore.mode = TimerMode.POMODORO
+        TimerStore.phase = PomodoroPhase.SHORT
+        TimerStore.phaseMinutes[PomodoroPhase.SHORT] = 5
+        var message = TimerStore.completionMessage()
+        assertEquals("专注结束", message.title)
+        assertTrue(message.text.contains("短休息"))
+        assertTrue(message.text.contains("5"))
+
+        TimerStore.phase = PomodoroPhase.WORK
+        TimerStore.phaseMinutes[PomodoroPhase.WORK] = 25
+        message = TimerStore.completionMessage()
+        assertEquals("休息结束", message.title)
+        assertTrue(message.text.contains("专注"))
+        assertTrue(message.text.contains("25"))
+    }
+
+    @Test
+    fun `stopwatch has no completion alert`() {
+        TimerStore.mode = TimerMode.STOPWATCH
+        assertEquals(CompletionMessage("秒表", ""), TimerStore.completionMessage())
     }
 
     /* ---------------- helpers ---------------- */

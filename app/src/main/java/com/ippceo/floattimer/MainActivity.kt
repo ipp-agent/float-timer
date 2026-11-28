@@ -18,20 +18,19 @@ import android.view.WindowInsets
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.EditText
+import android.widget.SeekBar
 import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 
 class MainActivity : Activity() {
 
-    private val selectedColor = Color.parseColor("#6C8CFF")
-    private val normalColor = Color.parseColor("#33384C")
     private val handler = Handler(Looper.getMainLooper())
     private val tick = object : Runnable {
         override fun run() {
             if (TimerStore.checkCompletion()) {
                 playChime()
-                Toast.makeText(this@MainActivity, "计时结束", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this@MainActivity, TimerStore.completionMessage().title, Toast.LENGTH_SHORT).show()
             }
             refreshUi()
             handler.postDelayed(this, 250)
@@ -53,13 +52,6 @@ class MainActivity : Activity() {
         R.id.btnRepeat3 to 3,
         R.id.btnRepeat5 to 5,
         R.id.btnRepeatLoop to 0
-    )
-
-    private val alphaOptions = linkedMapOf(
-        R.id.btnAlpha100 to 100,
-        R.id.btnAlpha80 to 80,
-        R.id.btnAlpha60 to 60,
-        R.id.btnAlpha40 to 40
     )
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -150,12 +142,7 @@ class MainActivity : Activity() {
             }
         }
 
-        alphaOptions.forEach { (id, percent) ->
-            findViewById<Button>(id).setOnClickListener {
-                TimerStore.applyOverlayAlpha(percent)
-                refreshUi()
-            }
-        }
+        alphaBarSetup()
 
         findViewById<Button>(R.id.btnModeCountdown).setOnClickListener { TimerStore.switchMode(TimerMode.COUNTDOWN); refreshUi() }
         findViewById<Button>(R.id.btnModeStopwatch).setOnClickListener { TimerStore.switchMode(TimerMode.STOPWATCH); refreshUi() }
@@ -253,9 +240,8 @@ class MainActivity : Activity() {
         repeatOptions.forEach { (id, total) ->
             colorButton(id, TimerStore.repeatTotal == total)
         }
-        alphaOptions.forEach { (id, percent) ->
-            colorButton(id, TimerStore.overlayAlpha == percent)
-        }
+        findViewById<SeekBar>(R.id.sbAlpha).progress = TimerStore.overlayAlpha
+        findViewById<TextView>(R.id.tvAlphaValue).text = "${TimerStore.overlayAlpha}%"
 
         listOf(
             R.id.btnModeCountdown to TimerMode.COUNTDOWN,
@@ -277,13 +263,36 @@ class MainActivity : Activity() {
         )
     }
 
+    /** 不透明度用 0~100 的滑块调节，拖动时实时生效到悬浮窗。 */
+    private fun alphaBarSetup() {
+        val bar = findViewById<SeekBar>(R.id.sbAlpha)
+        bar.progress = TimerStore.overlayAlpha
+        findViewById<TextView>(R.id.tvAlphaValue).text = "${TimerStore.overlayAlpha}%"
+        bar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                if (!fromUser) return
+                TimerStore.applyOverlayAlpha(progress)
+                findViewById<TextView>(R.id.tvAlphaValue).text = "$progress%"
+            }
+
+            override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
+
+            override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
+        })
+    }
+
     private fun colorButton(id: Int, selected: Boolean) {
         val button = findViewById<Button>(id)
-        val target = if (selected) selectedColor else normalColor
-        if (button.tag != target) {
-            button.tag = target
-            button.setBackgroundColor(target)
+        val dark = TimerStore.darkTheme
+        val accent = if (dark) Color.parseColor("#6C8CFF") else Color.parseColor("#4F6EF0")
+        val normalBackground = if (dark) Color.parseColor("#2A2F42") else Color.parseColor("#E4E7F2")
+        val normalText = if (dark) Color.parseColor("#E4E7F2") else Color.parseColor("#2A3147")
+        val background = if (selected) accent else normalBackground
+        if (button.tag != background) {
+            button.tag = background
+            button.setBackgroundColor(background)
         }
+        button.setTextColor(if (selected) Color.WHITE else normalText)
     }
 
     private fun lapSummary(): String {
