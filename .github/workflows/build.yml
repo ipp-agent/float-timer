@@ -69,6 +69,14 @@ jobs:
               KEY_PASS="$STORE_PASS"
             else
               echo "::error::KEY_PASSWORD 与 keystore 密码均无法解锁私钥，请检查 KEY_PASSWORD"
+              echo "--- keystore entries (alias / type) ---"
+              keytool -list -keystore "$KEYSTORE_PATH" -storepass "$STORE_PASS" | head -20
+              echo "--- jarsigner output with store password ---"
+              jarsigner -keystore "$KEYSTORE_PATH" -storepass "$STORE_PASS" -keypass "$STORE_PASS" \
+                -signedjar "$RUNNER_TEMP/sigcheck/signed.jar" "$RUNNER_TEMP/sigcheck/a.jar" "$ALIAS" 2>&1 | head -5
+              echo "--- jarsigner output with KEY_PASSWORD ---"
+              jarsigner -keystore "$KEYSTORE_PATH" -storepass "$STORE_PASS" -keypass "$KEY_PASS" \
+                -signedjar "$RUNNER_TEMP/sigcheck/signed.jar" "$RUNNER_TEMP/sigcheck/a.jar" "$ALIAS" 2>&1 | head -5
               exit 1
             fi
             echo "KEYSTORE_FILE=$KEYSTORE_PATH" >> "$GITHUB_ENV"
