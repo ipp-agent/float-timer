@@ -186,13 +186,15 @@ class TimerStoreTest {
 
         TimerStore.applyRepeat(3)
         TimerStore.countdownMinutes = 5
-        TimerStore.repeatIndex = 0
+        TimerStore.repeatIndex = 1
         assertEquals("第 1/3 轮结束", TimerStore.completionMessage().title)
         TimerStore.repeatIndex = 2
         assertEquals("第 2/3 轮结束", TimerStore.completionMessage().title)
+        TimerStore.repeatIndex = 0
+        assertEquals("已完成 3 轮倒计时", TimerStore.completionMessage().text)
 
         TimerStore.applyRepeat(0)
         TimerStore.repeatIndex = 4
-        assertEquals("第 5 轮完成，循环继续", TimerStore.completionMessage().text)
+        assertEquals("第 4 轮完成，循环继续", TimerStore.completionMessage().text)
     }
 }
