@@ -14,6 +14,8 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.view.View
+import android.view.WindowInsets
+import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.EditText
 import android.widget.Switch
@@ -65,6 +67,7 @@ class MainActivity : Activity() {
         setTheme(if (TimerStore.darkTheme) R.style.Theme_FloatTimer_Dark else R.style.Theme_FloatTimer)
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+        applyEdgeToEdgeInsets()
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
@@ -74,17 +77,50 @@ class MainActivity : Activity() {
 
         bindViews()
         refreshUi()
+        findViewById<View>(R.id.rootScroll).requestFocus()
         handler.post(tick)
     }
 
     override fun onResume() {
         super.onResume()
         updatePermissionUi()
+        // 回到应用时不要把焦点留在时长输入框上，避免自动弹出输入法
+        findViewById<View>(R.id.rootScroll).requestFocus()
+    }
+
+    override fun onPause() {
+        clearInputFocus()
+        super.onPause()
     }
 
     override fun onDestroy() {
         handler.removeCallbacks(tick)
         super.onDestroy()
+    }
+
+    /** Android 15 起 targetSdk 35 默认强制全屏，手动处理系统栏与输入法 insets。 */
+    private fun applyEdgeToEdgeInsets() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
+        window.setDecorFitsSystemWindows(false)
+        val root = findViewById<View>(R.id.rootScroll)
+        root.setOnApplyWindowInsetsListener { view, insets ->
+            val bars = insets.getInsets(
+                WindowInsets.Type.systemBars() or WindowInsets.Type.ime()
+            )
+            view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            insets
+        }
+        root.requestApplyInsets()
+    }
+
+    private fun clearInputFocus() {
+        currentFocus?.clearFocus()
+        hideKeyboard()
+    }
+
+    private fun hideKeyboard() {
+        val imm = getSystemService(InputMethodManager::class.java) ?: return
+        imm.hideSoftInputFromWindow(window.decorView.windowToken, 0)
     }
 
     private fun bindViews() {
@@ -102,6 +138,7 @@ class MainActivity : Activity() {
             findViewById<Button>(id).setOnClickListener {
                 TimerStore.applyCountdownMinutes(minutes)
                 syncDurationInputs()
+                clearInputFocus()
                 refreshUi()
             }
         }
@@ -138,6 +175,7 @@ class MainActivity : Activity() {
             val mins = parseInt(findViewById<EditText>(R.id.etCountdown).text.toString(), 25, 1, TimerStore.MAX_MINUTES)
             TimerStore.countdownMinutes = mins
             if (TimerStore.mode == TimerMode.COUNTDOWN) TimerStore.reset() else TimerStore.save()
+            clearInputFocus()
             refreshUi()
             Toast.makeText(this, "倒计时已设为 $mins 分钟", Toast.LENGTH_SHORT).show()
         }
@@ -151,6 +189,7 @@ class MainActivity : Activity() {
             TimerStore.phaseMinutes[PomodoroPhase.LONG] = long
             if (TimerStore.mode == TimerMode.POMODORO) TimerStore.reset()
             TimerStore.save()
+            clearInputFocus()
             refreshUi()
             Toast.makeText(this, "番茄钟：$work / $short / $long", Toast.LENGTH_SHORT).show()
         }
@@ -191,6 +230,15 @@ class MainActivity : Activity() {
     private fun refreshUi() {
         val snapshot = TimerStore.snapshot()
         val stopwatch = TimerStore.mode == TimerMode.STOPWATCH
+        val countdown = TimerStore.mode == TimerMode.COUNTDOWN
+        val pomodoro = TimerStore.mode == TimerMode.POMODORO
+
+        findViewById<View>(R.id.presetSection).visibility = if (countdown) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.repeatSection).visibility = if (countdown) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.countdownCustomSection).visibility = if (countdown) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.pomodoroSection).visibility = if (pomodoro) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.adjustSection).visibility = if (stopwatch) View.GONE else View.VISIBLE
+
         findViewById<TimerDialView>(R.id.dialMain).update(
             snapshot.text, snapshot.progress, snapshot.sub, snapshot.finished, TimerStore.darkTheme
         )

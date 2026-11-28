@@ -7,6 +7,7 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.graphics.Color
 import android.graphics.PixelFormat
 import android.media.AudioManager
 import android.media.ToneGenerator
@@ -23,6 +24,8 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.Button
+import android.widget.ProgressBar
+import android.widget.TextView
 import kotlin.math.abs
 
 /** Foreground service that owns the draggable overlay window and drives the timer. */
@@ -40,6 +43,9 @@ class FloatingTimerService : Service() {
     }
 
     private val handler = Handler(Looper.getMainLooper())
+    private val accentColor = Color.parseColor("#6C8CFF")
+    private val warnColor = Color.parseColor("#FF7A90")
+    private val textColor = Color.parseColor("#F4F5FA")
     private var windowManager: WindowManager? = null
     private var overlayView: View? = null
     private var layoutParams: WindowManager.LayoutParams? = null
@@ -239,8 +245,9 @@ class FloatingTimerService : Service() {
     }
 
     private fun attachTouch(view: View) {
-        view.setOnTouchListener { v, event ->
-            val params = layoutParams ?: return@setOnTouchListener false
+        val listener = View.OnTouchListener { _, event ->
+            val root = overlayView ?: return@OnTouchListener false
+            val params = layoutParams ?: return@OnTouchListener false
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
                     downRawX = event.rawX
@@ -257,17 +264,21 @@ class FloatingTimerService : Service() {
                     if (moved) {
                         params.x = startX + dx
                         params.y = startY + dy
-                        runCatching { windowManager?.updateViewLayout(v, params) }
+                        runCatching { windowManager?.updateViewLayout(root, params) }
                     }
                     moved
                 }
                 MotionEvent.ACTION_UP -> {
-                    if (moved) snapToEdge(v)
+                    if (moved) snapToEdge(root)
                     moved
                 }
                 else -> false
             }
         }
+        view.setOnTouchListener(listener)
+        // collapsedContainer 是可点击的，必须单独挂触摸监听，否则拖动事件会被点击消费
+        view.findViewById<View>(R.id.collapsedContainer).setOnTouchListener(listener)
+        view.findViewById<View>(R.id.expandedContainer).setOnTouchListener(listener)
     }
 
     /** Stick the window to the nearest horizontal edge and keep it fully on screen. */
@@ -343,12 +354,24 @@ class FloatingTimerService : Service() {
         val view = overlayView ?: return
         view.alpha = TimerStore.overlayAlpha.coerceIn(40, 100) / 100f
         val snapshot = TimerStore.snapshot()
-        view.findViewById<TimerDialView>(R.id.dialCollapsed).update(
-            snapshot.text, snapshot.progress, "", snapshot.finished, TimerStore.darkTheme
-        )
-        view.findViewById<TimerDialView>(R.id.dialExpanded).update(
-            snapshot.text, snapshot.progress, snapshot.sub, snapshot.finished, TimerStore.darkTheme
-        )
+        val timeColor = when {
+            snapshot.finished -> warnColor
+            snapshot.running -> accentColor
+            else -> textColor
+        }
+        view.findViewById<TextView>(R.id.tvCollapsedTime).apply {
+            text = snapshot.text
+            setTextColor(timeColor)
+        }
+        view.findViewById<TextView>(R.id.tvExpandedTime).apply {
+            text = snapshot.text
+            setTextColor(timeColor)
+        }
+        view.findViewById<TextView>(R.id.tvExpandedSub).text = snapshot.sub
+        view.findViewById<ProgressBar>(R.id.pbExpanded).apply {
+            progress = (snapshot.progress * 100).toInt().coerceIn(0, 100)
+            visibility = if (TimerStore.mode == TimerMode.STOPWATCH) View.GONE else View.VISIBLE
+        }
         view.findViewById<Button>(R.id.btnOToggle).text = if (snapshot.running) "暂停" else "开始"
         view.findViewById<Button>(R.id.btnOLap).visibility =
             if (TimerStore.mode == TimerMode.STOPWATCH) View.VISIBLE else View.GONE
