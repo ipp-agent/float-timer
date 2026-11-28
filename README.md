@@ -1,0 +1,79 @@
+# FloatTimer · Android 悬浮计时器
+
+一个可以悬浮在任意 App 之上的 Android 计时工具。无需切换应用，拖到顺手的位置，随时瞄一眼；时间到了会响铃、振动并推送通知。
+
+![FloatTimer](docs/app-preview.png)
+
+## 功能
+
+- **悬浮窗**：前台服务常驻，浮窗可自由拖动，位置自动保存；轻触展开完整控制面板
+- **三种模式**：倒计时、秒表（计次/圈速）、番茄钟（专注 / 短休息 / 长休息自动循环）
+- **圆环进度**：环形显示剩余时间或当前秒数，结束时变红
+- **结束提醒**：合成提示音 + 振动 + 桌面通知，可分别开关
+- **时间准确**：基于绝对时间戳计算，切到后台或锁屏后依然准确
+- **持久化**：模式、时长、开关、浮窗位置全部保存在本地
+- **设置项**：倒计时自定义时长、番茄钟三阶段时长、自动开始下一阶段、深浅主题
+- **通知栏控制**：常驻通知显示剩余时间，可直接开始/暂停
+
+## GitHub Actions 自动编译
+
+仓库内置 `.github/workflows/build.yml`。每次 `push` 到 `main` / `master`、PR 或手动触发时都会自动构建：
+
+1. 检出代码 → 安装 JDK 17 → 配置 Gradle
+2. 执行 `./gradlew assembleDebug`
+3. 产出可安装的 `app-debug.apk`，上传为 Artifact（保留 90 天）
+
+### 下载 APK
+
+- 进入仓库 **Actions** 标签 → 选择最新一次成功的构建 → 在页面底部下载 **FloatTimer-APK**
+- 或者在仓库 **Releases** 下载（推送 `v*` 标签时会自动创建 Release 并附带 APK）
+
+### 本地编译
+
+```bash
+git clone https://github.com/ippceo/float-timer.git
+cd float-timer
+./gradlew assembleDebug
+```
+
+APK 位于 `app/build/outputs/apk/debug/app-debug.apk`。
+
+## 安装与使用
+
+1. 安装 APK 后打开应用
+2. 点击「授予悬浮窗权限」，在系统设置中允许本应用的「显示在其他应用上层」权限
+3. Android 13+ 请允许通知权限
+4. 点击「启动悬浮窗」，屏幕上出现圆形浮窗
+5. 拖动浮窗移动位置，**轻触浮窗**展开面板，可切换模式、开始/暂停、重置、计次、最小化或关闭
+
+> 仍需帮助？在浮窗展开面板中点「关闭浮窗」即可停止前台服务。
+
+## 技术栈
+
+- Kotlin + Android SDK（无 AndroidX / 第三方 UI 依赖）
+- `Service` 前台服务 + `WindowManager.TYPE_APPLICATION_OVERLAY` 悬浮窗
+- `SharedPreferences` 状态持久化，`Handler` 驱动 250ms 刷新
+- Gradle 8.9 + Android Gradle Plugin 8.6.1，JDK 17
+
+## 项目结构
+
+```
+.
+├── .github/workflows/build.yml   # 自动编译并发布 APK
+├── app/
+│   ├── build.gradle.kts
+│   └── src/main/
+│       ├── AndroidManifest.xml
+│       ├── java/com/ippceo/floattimer/
+│       │   ├── MainActivity.kt          # 主界面与设置
+│       │   ├── FloatingTimerService.kt  # 前台服务、悬浮窗、提醒
+│       │   ├── TimerStore.kt            # 计时逻辑与持久化
+│       │   └── TimerDialView.kt         # 自绘圆环进度
+│       └── res/                         # 布局、主题、图标
+├── gradle/wrapper/                      # 保证 CI 与本地版本一致
+└── gradlew
+```
+
+## License
+
+MIT © FloatTimer Contributors
