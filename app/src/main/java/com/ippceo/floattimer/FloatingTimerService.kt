@@ -105,7 +105,7 @@ class FloatingTimerService : Service() {
         manager.createNotificationChannel(
             NotificationChannel(ALERT_CHANNEL_ID, "计时结束提醒", NotificationManager.IMPORTANCE_HIGH)
                 .apply {
-                    description = "倒计时或番茄钟结束时的桌面提醒"
+                    description = "倒计时结束时的桌面提醒"
                     setSound(null, null)
                     enableVibration(false)
                     setShowBadge(true)
@@ -136,7 +136,7 @@ class FloatingTimerService : Service() {
 
         builder
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle("FloatTimer · ${TimerStore.mode.label}")
+            .setContentTitle("FloatTimer · 倒计时")
             .setContentText("${snapshot.text} · ${snapshot.sub}")
             .setContentIntent(openApp)
             .setOngoing(true)
@@ -144,11 +144,9 @@ class FloatingTimerService : Service() {
             .setCategory(Notification.CATEGORY_SERVICE)
             .addAction(android.R.drawable.ic_media_pause, "开始/暂停", servicePending(ACTION_TOGGLE, 1))
             .addAction(android.R.drawable.ic_menu_revert, "重置", servicePending(ACTION_RESET, 2))
+            .setProgress(100, (snapshot.progress * 100).toInt().coerceIn(0, 100), false)
+            .addAction(android.R.drawable.ic_input_add, "+1 分钟", servicePending(ACTION_ADD_MINUTE, 3))
 
-        if (TimerStore.mode != TimerMode.STOPWATCH) {
-            builder.setProgress(100, (snapshot.progress * 100).toInt().coerceIn(0, 100), false)
-            builder.addAction(android.R.drawable.ic_input_add, "+1 分钟", servicePending(ACTION_ADD_MINUTE, 3))
-        }
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
             @Suppress("DEPRECATION")
             builder.setPriority(Notification.PRIORITY_LOW)
@@ -223,7 +221,6 @@ class FloatingTimerService : Service() {
         windowManager!!.addView(view, layoutParams)
         attachTouch(view)
         updateOverlay()
-        view.post { clampIntoBounds(view) }
     }
 
     private fun attachTouch(view: View) {
@@ -251,7 +248,8 @@ class FloatingTimerService : Service() {
                     true
                 }
                 MotionEvent.ACTION_UP -> {
-                    if (moved) snapToEdge(root)
+                    // 拖动过则记住位置；未拖动视为轻点，回到应用主页。不自动贴边。
+                    if (moved) savePosition(params.x, params.y) else openMainApp()
                     true
                 }
                 else -> true
@@ -260,33 +258,12 @@ class FloatingTimerService : Service() {
         view.setOnTouchListener(listener)
     }
 
-    /** Stick the window to the nearest horizontal edge and keep it fully on screen. */
-    private fun snapToEdge(view: View) {
-        val params = layoutParams ?: return
-        val metrics = resources.displayMetrics
-        val width = view.width.takeIf { it > 0 } ?: return
-        val height = view.height.takeIf { it > 0 } ?: return
-        val maxX = (metrics.widthPixels - width).coerceAtLeast(0)
-        val maxY = (metrics.heightPixels - height).coerceAtLeast(0)
-        params.x = if (params.x + width / 2 < metrics.widthPixels / 2) 0 else maxX
-        params.y = params.y.coerceIn(0, maxY)
-        runCatching { windowManager?.updateViewLayout(view, params) }
-        savePosition(params.x, params.y)
-    }
-
-    private fun clampIntoBounds(view: View) {
-        val params = layoutParams ?: return
-        val metrics = resources.displayMetrics
-        val width = view.width.takeIf { it > 0 } ?: return
-        val height = view.height.takeIf { it > 0 } ?: return
-        val newX = params.x.coerceIn(0, (metrics.widthPixels - width).coerceAtLeast(0))
-        val newY = params.y.coerceIn(0, (metrics.heightPixels - height).coerceAtLeast(0))
-        if (newX != params.x || newY != params.y) {
-            params.x = newX
-            params.y = newY
-            runCatching { windowManager?.updateViewLayout(view, params) }
-            savePosition(newX, newY)
+    /** 轻点悬浮窗回到应用主页。 */
+    private fun openMainApp() {
+        val intent = Intent(this, MainActivity::class.java).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
         }
+        runCatching { startActivity(intent) }
     }
 
     private fun savePosition(x: Int, y: Int) {
@@ -298,20 +275,22 @@ class FloatingTimerService : Service() {
     private fun updateOverlay() {
         val view = overlayView ?: return
         val pill = view.findViewById<MarqueePillView>(R.id.marqueePill) ?: return
-        val dark = TimerStore.darkTheme
-        pill.setTheme(dark)
-        // 透明度只作用于背景：255 表示保持基础不透明度，0 表示背景完全透明
+        // 背景色完全自定义，不随应用主题；透明度只作用于背景，文字与跑马灯不受影响
+        pill.setOverlayBgColor(TimerStore.overlayBgColor)
         pill.setBackgroundAlpha(TimerStore.overlayAlpha.coerceIn(0, 100) * 255 / 100)
 
         val snapshot = TimerStore.snapshot()
+        // 静止时文字与背景对比：亮背景用深字、深背景用浅字；运行 / 结束时覆盖为状态色
+        val idleColor = if (MarqueePillView.isLightColor(TimerStore.overlayBgColor)) lightText else textColor
         val timeColor = when {
             snapshot.finished -> warnColor
             snapshot.running -> accentColor
-            else -> if (dark) textColor else lightText
+            else -> idleColor
         }
         pill.setTextColor(timeColor)
         pill.setTime(snapshot.text)
-        pill.setMarquee(TimerStore.secondProgress(), TimerStore.marqueeColor, TimerStore.marqueeGradient)
+        // 未开始 / 暂停时 marqueeProgress 冻结，跑马灯不会动
+        pill.setMarquee(TimerStore.marqueeProgress(), TimerStore.marqueeColor, TimerStore.marqueeGradient)
     }
 
     /* ---------------- alerts ---------------- */

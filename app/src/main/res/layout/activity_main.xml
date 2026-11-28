@@ -18,17 +18,17 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="@string/app_name"
+            android:textColor="@color/accent"
             android:textSize="26sp"
-            android:textStyle="bold"
-            android:textColor="@color/accent" />
+            android:textStyle="bold" />
 
         <TextView
             android:id="@+id/tvStatus"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:textSize="13sp"
-            android:textColor="@color/dark_muted" />
+            android:textColor="@color/dark_muted"
+            android:textSize="13sp" />
 
         <Button
             android:id="@+id/btnPermission"
@@ -38,44 +38,12 @@
             android:text="@string/grant_permission"
             android:visibility="gone" />
 
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="18dp"
-            android:orientation="horizontal">
-
-            <Button
-                android:id="@+id/btnModeCountdown"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="@string/mode_countdown"
-                android:textSize="12sp" />
-
-            <Button
-                android:id="@+id/btnModeStopwatch"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="@string/mode_stopwatch"
-                android:textSize="12sp" />
-
-            <Button
-                android:id="@+id/btnModePomodoro"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="@string/mode_pomodoro"
-                android:textSize="12sp" />
-        </LinearLayout>
-
-        <!-- 圆盘位置固定，三种模式都从同一高度开始，切换时不会上下跳动 -->
         <com.ippceo.floattimer.TimerDialView
             android:id="@+id/dialMain"
             android:layout_width="220dp"
             android:layout_height="220dp"
             android:layout_gravity="center_horizontal"
-            android:layout_marginTop="14dp" />
+            android:layout_marginTop="18dp" />
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -96,183 +64,14 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:text="@string/reset" />
-
-            <Button
-                android:id="@+id/btnLap"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="@string/lap" />
         </LinearLayout>
 
-        <TextView
-            android:id="@+id/tvLaps"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:textColor="?android:attr/textColorSecondary"
-            android:textSize="12sp"
-            android:visibility="gone" />
-
-        <!-- 当前模式专属设置：快捷时长已移到圆盘下方 -->
+        <!-- 倒计时专属设置：重复次数（可自定义输入）+ 时长（可自定义输入） -->
         <LinearLayout
             android:id="@+id/modePanel"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical">
-
-            <LinearLayout
-                android:id="@+id/presetSection"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="14dp"
-                    android:text="快捷时长（分钟）"
-                    android:textSize="13sp" />
-
-                <HorizontalScrollView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:scrollbars="none">
-
-                    <LinearLayout
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal">
-
-                        <Button
-                            android:id="@+id/btnPreset1"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:minWidth="0dp"
-                            android:minHeight="0dp"
-                            android:paddingLeft="14dp"
-                            android:paddingTop="6dp"
-                            android:paddingRight="14dp"
-                            android:paddingBottom="6dp"
-                            android:text="1"
-                            android:textSize="12sp" />
-
-                        <Button
-                            android:id="@+id/btnPreset5"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:minWidth="0dp"
-                            android:minHeight="0dp"
-                            android:paddingLeft="14dp"
-                            android:paddingTop="6dp"
-                            android:paddingRight="14dp"
-                            android:paddingBottom="6dp"
-                            android:text="5"
-                            android:textSize="12sp" />
-
-                        <Button
-                            android:id="@+id/btnPreset10"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:minWidth="0dp"
-                            android:minHeight="0dp"
-                            android:paddingLeft="14dp"
-                            android:paddingTop="6dp"
-                            android:paddingRight="14dp"
-                            android:paddingBottom="6dp"
-                            android:text="10"
-                            android:textSize="12sp" />
-
-                        <Button
-                            android:id="@+id/btnPreset15"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:minWidth="0dp"
-                            android:minHeight="0dp"
-                            android:paddingLeft="14dp"
-                            android:paddingTop="6dp"
-                            android:paddingRight="14dp"
-                            android:paddingBottom="6dp"
-                            android:text="15"
-                            android:textSize="12sp" />
-
-                        <Button
-                            android:id="@+id/btnPreset25"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:minWidth="0dp"
-                            android:minHeight="0dp"
-                            android:paddingLeft="14dp"
-                            android:paddingTop="6dp"
-                            android:paddingRight="14dp"
-                            android:paddingBottom="6dp"
-                            android:text="25"
-                            android:textSize="12sp" />
-
-                        <Button
-                            android:id="@+id/btnPreset30"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:minWidth="0dp"
-                            android:minHeight="0dp"
-                            android:paddingLeft="14dp"
-                            android:paddingTop="6dp"
-                            android:paddingRight="14dp"
-                            android:paddingBottom="6dp"
-                            android:text="30"
-                            android:textSize="12sp" />
-
-                        <Button
-                            android:id="@+id/btnPreset60"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:minWidth="0dp"
-                            android:minHeight="0dp"
-                            android:paddingLeft="14dp"
-                            android:paddingTop="6dp"
-                            android:paddingRight="14dp"
-                            android:paddingBottom="6dp"
-                            android:text="60"
-                            android:textSize="12sp" />
-                    </LinearLayout>
-                </HorizontalScrollView>
-            </LinearLayout>
-
-            <LinearLayout
-                android:id="@+id/adjustSection"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="14dp"
-                    android:text="时长微调"
-                    android:textSize="13sp" />
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal">
-
-                    <Button
-                        android:id="@+id/btnMinus"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:text="－1 分钟"
-                        android:textSize="12sp" />
-
-                    <Button
-                        android:id="@+id/btnPlus"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:text="＋1 分钟"
-                        android:textSize="12sp" />
-                </LinearLayout>
-            </LinearLayout>
 
             <LinearLayout
                 android:id="@+id/repeatSection"
@@ -283,46 +82,28 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
-                    android:text="倒计时重复"
+                    android:layout_marginTop="14dp"
+                    android:text="重复次数（0 = 无限循环，1 = 单次）"
                     android:textSize="13sp" />
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
                     android:orientation="horizontal">
 
-                    <Button
-                        android:id="@+id/btnRepeatOnce"
-                        android:layout_width="0dp"
+                    <EditText
+                        android:id="@+id/etRepeat"
+                        android:layout_width="80dp"
                         android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:text="单次"
-                        android:textSize="11sp" />
+                        android:inputType="number"
+                        android:text="1" />
 
                     <Button
-                        android:id="@+id/btnRepeat3"
-                        android:layout_width="0dp"
+                        android:id="@+id/btnApplyRepeat"
+                        android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:text="3 次"
-                        android:textSize="11sp" />
-
-                    <Button
-                        android:id="@+id/btnRepeat5"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:text="5 次"
-                        android:textSize="11sp" />
-
-                    <Button
-                        android:id="@+id/btnRepeatLoop"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:text="循环"
-                        android:textSize="11sp" />
+                        android:text="应用" />
                 </LinearLayout>
             </LinearLayout>
 
@@ -353,56 +134,6 @@
 
                     <Button
                         android:id="@+id/btnApplyCountdown"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="应用" />
-                </LinearLayout>
-            </LinearLayout>
-
-            <LinearLayout
-                android:id="@+id/pomodoroSection"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:text="番茄钟时长（专注 / 短休息 / 长休息）"
-                    android:textSize="13sp" />
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal">
-
-                    <EditText
-                        android:id="@+id/etPomoWork"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:inputType="number"
-                        android:text="25" />
-
-                    <EditText
-                        android:id="@+id/etPomoShort"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:inputType="number"
-                        android:text="5" />
-
-                    <EditText
-                        android:id="@+id/etPomoLong"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:inputType="number"
-                        android:text="15" />
-
-                    <Button
-                        android:id="@+id/btnApplyPomo"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="应用" />
@@ -440,17 +171,10 @@
             android:textSize="14sp" />
 
         <Switch
-            android:id="@+id/swAutoStart"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="自动开始下一阶段 / 下一轮"
-            android:textSize="14sp" />
-
-        <Switch
             android:id="@+id/swDark"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="深色主题"
+            android:text="深色主题（仅本页，悬浮窗背景色独立）"
             android:textSize="14sp" />
 
         <LinearLayout
@@ -471,7 +195,7 @@
                 android:id="@+id/tvAlphaValue"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="100%"
+                android:text="50%"
                 android:textSize="13sp"
                 android:textStyle="bold" />
         </LinearLayout>
@@ -481,7 +205,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:max="100"
-            android:progress="100" />
+            android:progress="50" />
 
         <TextView
             android:layout_width="wrap_content"
@@ -496,106 +220,12 @@
             android:layout_marginTop="8dp"
             android:orientation="horizontal">
 
-            <FrameLayout
-                android:id="@+id/swatch1"
-                android:layout_width="36dp"
-                android:layout_height="36dp"
-                android:layout_marginEnd="10dp">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_gravity="center"
-                    android:text="✓"
-                    android:textColor="#FFFFFF"
-                    android:textSize="16sp"
-                    android:textStyle="bold"
-                    android:visibility="gone" />
-            </FrameLayout>
-
-            <FrameLayout
-                android:id="@+id/swatch2"
-                android:layout_width="36dp"
-                android:layout_height="36dp"
-                android:layout_marginEnd="10dp">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_gravity="center"
-                    android:text="✓"
-                    android:textColor="#FFFFFF"
-                    android:textSize="16sp"
-                    android:textStyle="bold"
-                    android:visibility="gone" />
-            </FrameLayout>
-
-            <FrameLayout
-                android:id="@+id/swatch3"
-                android:layout_width="36dp"
-                android:layout_height="36dp"
-                android:layout_marginEnd="10dp">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_gravity="center"
-                    android:text="✓"
-                    android:textColor="#FFFFFF"
-                    android:textSize="16sp"
-                    android:textStyle="bold"
-                    android:visibility="gone" />
-            </FrameLayout>
-
-            <FrameLayout
-                android:id="@+id/swatch4"
-                android:layout_width="36dp"
-                android:layout_height="36dp"
-                android:layout_marginEnd="10dp">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_gravity="center"
-                    android:text="✓"
-                    android:textColor="#FFFFFF"
-                    android:textSize="16sp"
-                    android:textStyle="bold"
-                    android:visibility="gone" />
-            </FrameLayout>
-
-            <FrameLayout
-                android:id="@+id/swatch5"
-                android:layout_width="36dp"
-                android:layout_height="36dp"
-                android:layout_marginEnd="10dp">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_gravity="center"
-                    android:text="✓"
-                    android:textColor="#FFFFFF"
-                    android:textSize="16sp"
-                    android:textStyle="bold"
-                    android:visibility="gone" />
-            </FrameLayout>
-
-            <FrameLayout
-                android:id="@+id/swatch6"
-                android:layout_width="36dp"
-                android:layout_height="36dp">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_gravity="center"
-                    android:text="✓"
-                    android:textColor="#FFFFFF"
-                    android:textSize="16sp"
-                    android:textStyle="bold"
-                    android:visibility="gone" />
-            </FrameLayout>
+            <FrameLayout android:id="@+id/swatch1" style="@style/ColorSwatch"><TextView style="@style/SwatchCheck" /></FrameLayout>
+            <FrameLayout android:id="@+id/swatch2" style="@style/ColorSwatch"><TextView style="@style/SwatchCheck" /></FrameLayout>
+            <FrameLayout android:id="@+id/swatch3" style="@style/ColorSwatch"><TextView style="@style/SwatchCheck" /></FrameLayout>
+            <FrameLayout android:id="@+id/swatch4" style="@style/ColorSwatch"><TextView style="@style/SwatchCheck" /></FrameLayout>
+            <FrameLayout android:id="@+id/swatch5" style="@style/ColorSwatch"><TextView style="@style/SwatchCheck" /></FrameLayout>
+            <FrameLayout android:id="@+id/swatch6" style="@style/ColorSwatch"><TextView style="@style/SwatchCheck" /></FrameLayout>
         </LinearLayout>
 
         <Switch
@@ -604,6 +234,29 @@
             android:layout_height="wrap_content"
             android:text="跑马灯渐变色（亮色头部 + 渐隐尾部）"
             android:textSize="14sp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="悬浮窗背景色（自定义，不随主题变化）"
+            android:textSize="13sp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:orientation="horizontal">
+
+            <FrameLayout android:id="@+id/bgSwatch1" style="@style/ColorSwatch"><TextView style="@style/SwatchCheck" /></FrameLayout>
+            <FrameLayout android:id="@+id/bgSwatch2" style="@style/ColorSwatch"><TextView style="@style/SwatchCheck" /></FrameLayout>
+            <FrameLayout android:id="@+id/bgSwatch3" style="@style/ColorSwatch"><TextView style="@style/SwatchCheck" /></FrameLayout>
+            <FrameLayout android:id="@+id/bgSwatch4" style="@style/ColorSwatch"><TextView style="@style/SwatchCheck" /></FrameLayout>
+            <FrameLayout android:id="@+id/bgSwatch5" style="@style/ColorSwatch"><TextView style="@style/SwatchCheck" /></FrameLayout>
+            <FrameLayout android:id="@+id/bgSwatch6" style="@style/ColorSwatch"><TextView style="@style/SwatchCheck" /></FrameLayout>
+            <FrameLayout android:id="@+id/bgSwatch7" style="@style/ColorSwatch"><TextView style="@style/SwatchCheck" /></FrameLayout>
+            <FrameLayout android:id="@+id/bgSwatch8" style="@style/ColorSwatch" android:layout_marginEnd="0dp"><TextView style="@style/SwatchCheck" /></FrameLayout>
+        </LinearLayout>
 
         <Button
             android:id="@+id/btnStartOverlay"
@@ -623,7 +276,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="18dp"
-            android:text="提示：授予悬浮窗权限后点击「启动悬浮窗」，浮窗仅显示时间与边框跑马灯，可拖动、会自动吸附到屏幕边缘；跑马灯一圈为一分钟，不随透明度变化。开始 / 暂停、重置等操作可在本页或通知栏完成。计时基于时间戳，切换应用后依然准确。"
+            android:text="提示：悬浮窗可拖动到任意位置、不会自动贴边；轻点浮窗可回到本页。跑马灯仅在计时运行时转动，一圈为一分钟，与边框分离且不随透明度变化。计时基于时间戳，切换应用后依然准确。"
             android:textSize="12sp" />
     </LinearLayout>
 </ScrollView>
