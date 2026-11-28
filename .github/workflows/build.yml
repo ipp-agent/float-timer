@@ -30,6 +30,8 @@ jobs:
       - name: Make Gradle wrapper executable
         run: chmod +x ./gradlew
 
+      # 签名密钥统一使用 organization secrets（ipp-agent 组织级，已对三个仓库授权）。
+      # Actions 中组织密钥与仓库密钥一样通过 secrets 上下文读取，无需仓库级重复配置。
       - name: Prepare signing keystore
         env:
           KEYSTORE_BLOB: ${{ secrets.KEYSTORE_BLOB }}
@@ -44,22 +46,22 @@ jobs:
             REST="${KEYSTORE_BLOB#*|}"
             ALIAS="${REST%%|*}"
             B64="${REST#*|}"
-            echo "使用 KEYSTORE_BLOB 合并密钥"
+            echo "使用组织密钥 KEYSTORE_BLOB"
           else
             B64="$KEYSTORE_BASE64"
             PASS="$KEYSTORE_PASSWORD"
             ALIAS="$KEY_ALIAS_SECRET"
-            echo "使用分离的签名 Secret"
+            echo "使用组织密钥 KEYSTORE_BASE64"
           fi
           PASS=$(printf '%s' "$PASS" | tr -d '[:space:]')
           ALIAS=$(printf '%s' "$ALIAS" | tr -d '[:space:]')
           B64=$(printf '%s' "$B64" | tr -d '[:space:]')
           if [ -z "$B64" ]; then
-            if [[ "${{ github.ref }}" == refs/tags/* ]]; then
-              echo "::error::发布标签构建缺少签名密钥 Secret（KEYSTORE_BLOB 或 KEYSTORE_BASE64），已阻止产出 debug 签名包"
-              exit 1
+            if [ "${{ github.event_name }}" = "pull_request" ]; then
+              echo "::warning::PR 构建无法读取组织密钥，回退 debug 签名（不发布）"
             else
-              echo "::warning::未配置签名密钥，本次构建回退 debug 签名（仅用于验证，不会发布）"
+              echo "::error::读取不到组织签名密钥（KEYSTORE_BLOB 或 KEYSTORE_BASE64），请检查 organization secrets 是否授权给本仓库"
+              exit 1
             fi
           else
             KEYSTORE_PATH="$RUNNER_TEMP/release.jks"
@@ -90,12 +92,14 @@ jobs:
           "$BT/apksigner" verify --print-certs "$APK" | head -8
           "$BT/aapt" dump badging "$APK" | head -1
           if "$BT/apksigner" verify --print-certs "$APK" | grep -q "CN=Android Debug"; then
-            if [[ "${{ github.ref }}" == refs/tags/* ]]; then
-              echo "::error::发布包仍是 debug 签名，组织签名密钥未生效"
-              exit 1
+            if [ "${{ github.event_name }}" = "pull_request" ]; then
+              echo "::warning::PR 构建为 debug 签名，属预期行为"
             else
-              echo "::warning::本次构建为 debug 签名，仅用于验证"
+              echo "::error::APK 仍是 debug 签名，组织签名密钥未生效"
+              exit 1
             fi
+          else
+            echo "APK 已使用组织签名密钥，可覆盖升级"
           fi
 
       - name: Upload APK artifact
