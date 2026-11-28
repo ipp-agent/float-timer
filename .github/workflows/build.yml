@@ -30,6 +30,48 @@ jobs:
       - name: Make Gradle wrapper executable
         run: chmod +x ./gradlew
 
+      - name: Prepare signing keystore
+        env:
+          KEYSTORE_BLOB: ${{ secrets.KEYSTORE_BLOB }}
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS_SECRET: ${{ secrets.KEY_ALIAS }}
+        run: |
+          set -e
+          # 优先使用合并密钥 KEYSTORE_BLOB（格式：password|alias|base64 单行）
+          if [ -n "$KEYSTORE_BLOB" ]; then
+            PASS="${KEYSTORE_BLOB%%|*}"
+            REST="${KEYSTORE_BLOB#*|}"
+            ALIAS="${REST%%|*}"
+            B64="${REST#*|}"
+            echo "使用 KEYSTORE_BLOB 合并密钥"
+          else
+            B64="$KEYSTORE_BASE64"
+            PASS="$KEYSTORE_PASSWORD"
+            ALIAS="$KEY_ALIAS_SECRET"
+            echo "使用分离的签名 Secret"
+          fi
+          PASS=$(printf '%s' "$PASS" | tr -d '[:space:]')
+          ALIAS=$(printf '%s' "$ALIAS" | tr -d '[:space:]')
+          B64=$(printf '%s' "$B64" | tr -d '[:space:]')
+          if [ -z "$B64" ]; then
+            if [ "${{ github.event_name }}" = "pull_request" ]; then
+              echo "::warning::PR 构建未配置签名密钥，将回退 debug 签名"
+            else
+              echo "::error::未找到签名密钥 Secret（KEYSTORE_BLOB 或 KEYSTORE_BASE64），拒绝产出 debug 签名包"
+              exit 1
+            fi
+          else
+            KEYSTORE_PATH="$RUNNER_TEMP/release.jks"
+            printf '%s' "$B64" | base64 -d > "$KEYSTORE_PATH"
+            echo "KEYSTORE_FILE=$KEYSTORE_PATH" >> "$GITHUB_ENV"
+            echo "KEYSTORE_PASSWORD=$PASS" >> "$GITHUB_ENV"
+            echo "KEY_ALIAS=$ALIAS" >> "$GITHUB_ENV"
+            echo "KEY_PASSWORD=$PASS" >> "$GITHUB_ENV"
+            keytool -list -keystore "$KEYSTORE_PATH" -storepass "$PASS" > /dev/null
+            echo "签名密钥校验通过"
+          fi
+
       - name: Run unit tests
         run: ./gradlew testDebugUnitTest --stacktrace
 
@@ -38,6 +80,23 @@ jobs:
 
       - name: Verify APK output
         run: ls -lh app/build/outputs/apk/release/
+
+      - name: Verify APK signature
+        run: |
+          APK=$(ls app/build/outputs/apk/release/*.apk | head -n1)
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          BT=$(ls -d "$SDK"/build-tools/* 2>/dev/null | sort -V | tail -n1)
+          echo "APK: $APK"
+          "$BT/apksigner" verify --print-certs "$APK" | head -8
+          "$BT/aapt" dump badging "$APK" | head -1
+          if "$BT/apksigner" verify --print-certs "$APK" | grep -q "CN=Android Debug"; then
+            if [ "${{ github.event_name }}" = "pull_request" ]; then
+              echo "::warning::PR 构建为 debug 签名，属预期行为"
+            else
+              echo "::error::发布包仍是 debug 签名，组织签名密钥未生效"
+              exit 1
+            fi
+          fi
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4

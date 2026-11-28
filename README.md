@@ -53,7 +53,9 @@ Release 构建开启 R8 代码压缩与资源裁剪：
 - Debug APK：约 950 KB
 - Release APK：约 130 KB
 
-Release APK 当前使用 Android Debug 签名，方便直接侧载安装；如需上架应用商店或保证长期稳定升级，请在 `app/build.gradle.kts` 中配置正式签名。
+Release APK 使用组织签名密钥签名：CI 通过 GitHub Secrets 注入 `KEYSTORE_BLOB`（格式 `password|alias|base64`）或分离的 `KEYSTORE_BASE64` / `KEYSTORE_PASSWORD` / `KEY_ALIAS`，并在 `app/build.gradle.kts` 中生成 release 签名配置。同一把密钥可保证各版本签名一致，直接覆盖安装升级，无需卸载。
+
+本地未配置上述环境变量时自动回退 debug 签名（仅供本地调试）。首次从旧的 debug 签名版本迁移到组织签名版本，仍需卸载一次，之后即可直接覆盖升级。
 
 ## 安装与使用
 
