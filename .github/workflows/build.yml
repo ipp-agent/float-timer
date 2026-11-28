@@ -55,11 +55,11 @@ jobs:
           ALIAS=$(printf '%s' "$ALIAS" | tr -d '[:space:]')
           B64=$(printf '%s' "$B64" | tr -d '[:space:]')
           if [ -z "$B64" ]; then
-            if [ "${{ github.event_name }}" = "pull_request" ]; then
-              echo "::warning::PR 构建未配置签名密钥，将回退 debug 签名"
-            else
-              echo "::error::未找到签名密钥 Secret（KEYSTORE_BLOB 或 KEYSTORE_BASE64），拒绝产出 debug 签名包"
+            if [[ "${{ github.ref }}" == refs/tags/* ]]; then
+              echo "::error::发布标签构建缺少签名密钥 Secret（KEYSTORE_BLOB 或 KEYSTORE_BASE64），已阻止产出 debug 签名包"
               exit 1
+            else
+              echo "::warning::未配置签名密钥，本次构建回退 debug 签名（仅用于验证，不会发布）"
             fi
           else
             KEYSTORE_PATH="$RUNNER_TEMP/release.jks"
@@ -90,11 +90,11 @@ jobs:
           "$BT/apksigner" verify --print-certs "$APK" | head -8
           "$BT/aapt" dump badging "$APK" | head -1
           if "$BT/apksigner" verify --print-certs "$APK" | grep -q "CN=Android Debug"; then
-            if [ "${{ github.event_name }}" = "pull_request" ]; then
-              echo "::warning::PR 构建为 debug 签名，属预期行为"
-            else
+            if [[ "${{ github.ref }}" == refs/tags/* ]]; then
               echo "::error::发布包仍是 debug 签名，组织签名密钥未生效"
               exit 1
+            else
+              echo "::warning::本次构建为 debug 签名，仅用于验证"
             fi
           fi
 
