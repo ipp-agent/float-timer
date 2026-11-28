@@ -31,7 +31,8 @@ android {
                 storeFile = file(releaseKeystorePath)
                 storePassword = System.getenv("KEYSTORE_PASSWORD")?.trim()
                 keyAlias = System.getenv("KEY_ALIAS")?.trim()
-                keyPassword = System.getenv("KEY_PASSWORD")?.trim()
+                // 为空时交给 AGP 回退为 storePassword（PKCS12 密钥密码与库密码一致）
+                keyPassword = System.getenv("KEY_PASSWORD")?.trim()?.takeIf { it.isNotEmpty() }
             }
         }
     }
