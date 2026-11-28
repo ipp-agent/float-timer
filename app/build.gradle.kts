@@ -11,8 +11,8 @@ android {
         applicationId = "com.ippceo.floattimer"
         minSdk = 24
         targetSdk = 35
-        versionCode = 4
-        versionName = "1.2.1"
+        versionCode = 5
+        versionName = "1.2.2"
     }
 
     buildTypes {
@@ -23,6 +23,14 @@ android {
             // 侧载分发使用 debug 签名；如需上架应用商店请替换为正式签名
             signingConfig = signingConfigs.getByName("debug")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
+    }
+
+    // 输出包名带上软件名与版本号，例如 FloatTimer-v1.2.2.apk
+    applicationVariants.all {
+        val apkName = "FloatTimer-v${versionName}.apk"
+        outputs.forEach { output ->
+            (output as com.android.build.gradle.internal.api.BaseVariantOutputImpl).outputFileName = apkName
         }
     }
 

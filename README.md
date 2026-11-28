@@ -27,7 +27,7 @@
 
 1. 检出代码 → 安装 JDK 17 → 配置 Gradle
 2. 执行 `./gradlew testDebugUnitTest` 运行单元测试
-3. 执行 `./gradlew assembleRelease` 产出可安装的 `app-release.apk`（R8 压缩），上传为 Artifact（保留 90 天）
+3. 执行 `./gradlew assembleRelease` 产出可安装的 `FloatTimer-v<版本号>.apk`（R8 压缩），上传为 Artifact（保留 90 天）
 
 ### 下载 APK
 
@@ -43,7 +43,7 @@ cd float-timer
 ./gradlew assembleRelease
 ```
 
-APK 位于 `app/build/outputs/apk/release/app-release.apk`。
+APK 位于 `app/build/outputs/apk/release/FloatTimer-v<版本号>.apk`。
 
 ### APK 体积
 
