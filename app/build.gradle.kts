@@ -11,13 +11,17 @@ android {
         applicationId = "com.ippceo.floattimer"
         minSdk = 24
         targetSdk = 35
-        versionCode = 3
-        versionName = "1.2.0"
+        versionCode = 4
+        versionName = "1.2.1"
     }
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // 使用 R8 压缩代码并裁剪无用资源，GitHub Releases 直接安装
+            isMinifyEnabled = true
+            isShrinkResources = true
+            // 侧载分发使用 debug 签名；如需上架应用商店请替换为正式签名
+            signingConfig = signingConfigs.getByName("debug")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }

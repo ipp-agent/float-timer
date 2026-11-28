@@ -27,7 +27,7 @@
 
 1. 检出代码 → 安装 JDK 17 → 配置 Gradle
 2. 执行 `./gradlew testDebugUnitTest` 运行单元测试
-3. 执行 `./gradlew assembleDebug` 产出可安装的 `app-debug.apk`，上传为 Artifact（保留 90 天）
+3. 执行 `./gradlew assembleRelease` 产出可安装的 `app-release.apk`（R8 压缩），上传为 Artifact（保留 90 天）
 
 ### 下载 APK
 
@@ -40,10 +40,19 @@
 git clone https://github.com/ipp-agent/float-timer.git
 cd float-timer
 ./gradlew testDebugUnitTest
-./gradlew assembleDebug
+./gradlew assembleRelease
 ```
 
-APK 位于 `app/build/outputs/apk/debug/app-debug.apk`。
+APK 位于 `app/build/outputs/apk/release/app-release.apk`。
+
+### APK 体积
+
+Release 构建开启 R8 代码压缩与资源裁剪：
+
+- Debug APK：约 950 KB
+- Release APK：约 130 KB
+
+Release APK 当前使用 Android Debug 签名，方便直接侧载安装；如需上架应用商店或保证长期稳定升级，请在 `app/build.gradle.kts` 中配置正式签名。
 
 ## 安装与使用
 
