@@ -22,6 +22,8 @@ import android.widget.Toast
 
 class MainActivity : Activity() {
 
+    private val selectedColor = Color.parseColor("#6C8CFF")
+    private val normalColor = Color.parseColor("#33384C")
     private val handler = Handler(Looper.getMainLooper())
     private val tick = object : Runnable {
         override fun run() {
@@ -33,6 +35,30 @@ class MainActivity : Activity() {
             handler.postDelayed(this, 250)
         }
     }
+
+    private val countdownPresets = linkedMapOf(
+        R.id.btnPreset1 to 1,
+        R.id.btnPreset5 to 5,
+        R.id.btnPreset10 to 10,
+        R.id.btnPreset15 to 15,
+        R.id.btnPreset25 to 25,
+        R.id.btnPreset30 to 30,
+        R.id.btnPreset60 to 60
+    )
+
+    private val repeatOptions = linkedMapOf(
+        R.id.btnRepeatOnce to 1,
+        R.id.btnRepeat3 to 3,
+        R.id.btnRepeat5 to 5,
+        R.id.btnRepeatLoop to 0
+    )
+
+    private val alphaOptions = linkedMapOf(
+        R.id.btnAlpha100 to 100,
+        R.id.btnAlpha80 to 80,
+        R.id.btnAlpha60 to 60,
+        R.id.btnAlpha40 to 40
+    )
 
     override fun onCreate(savedInstanceState: Bundle?) {
         TimerStore.load(this)
@@ -69,6 +95,30 @@ class MainActivity : Activity() {
         findViewById<Button>(R.id.btnToggle).setOnClickListener { TimerStore.toggle(); refreshUi() }
         findViewById<Button>(R.id.btnReset).setOnClickListener { TimerStore.reset(); refreshUi() }
         findViewById<Button>(R.id.btnLap).setOnClickListener { TimerStore.addLap(); refreshUi() }
+        findViewById<Button>(R.id.btnMinus).setOnClickListener { TimerStore.adjustMinutes(-1); refreshUi() }
+        findViewById<Button>(R.id.btnPlus).setOnClickListener { TimerStore.adjustMinutes(1); refreshUi() }
+
+        countdownPresets.forEach { (id, minutes) ->
+            findViewById<Button>(id).setOnClickListener {
+                TimerStore.applyCountdownMinutes(minutes)
+                syncDurationInputs()
+                refreshUi()
+            }
+        }
+
+        repeatOptions.forEach { (id, total) ->
+            findViewById<Button>(id).setOnClickListener {
+                TimerStore.applyRepeat(total)
+                refreshUi()
+            }
+        }
+
+        alphaOptions.forEach { (id, percent) ->
+            findViewById<Button>(id).setOnClickListener {
+                TimerStore.applyOverlayAlpha(percent)
+                refreshUi()
+            }
+        }
 
         findViewById<Button>(R.id.btnModeCountdown).setOnClickListener { TimerStore.switchMode(TimerMode.COUNTDOWN); refreshUi() }
         findViewById<Button>(R.id.btnModeStopwatch).setOnClickListener { TimerStore.switchMode(TimerMode.STOPWATCH); refreshUi() }
@@ -85,16 +135,15 @@ class MainActivity : Activity() {
         }
 
         findViewById<Button>(R.id.btnApplyCountdown).setOnClickListener {
-            val mins = parseInt(findViewById<EditText>(R.id.etCountdown).text.toString(), 25, 1, 180)
+            val mins = parseInt(findViewById<EditText>(R.id.etCountdown).text.toString(), 25, 1, TimerStore.MAX_MINUTES)
             TimerStore.countdownMinutes = mins
-            if (TimerStore.mode == TimerMode.COUNTDOWN) TimerStore.reset()
-            TimerStore.save()
+            if (TimerStore.mode == TimerMode.COUNTDOWN) TimerStore.reset() else TimerStore.save()
             refreshUi()
             Toast.makeText(this, "倒计时已设为 $mins 分钟", Toast.LENGTH_SHORT).show()
         }
 
         findViewById<Button>(R.id.btnApplyPomo).setOnClickListener {
-            val work = parseInt(findViewById<EditText>(R.id.etPomoWork).text.toString(), 25, 1, 180)
+            val work = parseInt(findViewById<EditText>(R.id.etPomoWork).text.toString(), 25, 1, TimerStore.MAX_MINUTES)
             val short = parseInt(findViewById<EditText>(R.id.etPomoShort).text.toString(), 5, 1, 60)
             val long = parseInt(findViewById<EditText>(R.id.etPomoLong).text.toString(), 15, 1, 60)
             TimerStore.phaseMinutes[PomodoroPhase.WORK] = work
@@ -141,30 +190,75 @@ class MainActivity : Activity() {
 
     private fun refreshUi() {
         val snapshot = TimerStore.snapshot()
+        val stopwatch = TimerStore.mode == TimerMode.STOPWATCH
         findViewById<TimerDialView>(R.id.dialMain).update(
             snapshot.text, snapshot.progress, snapshot.sub, snapshot.finished, TimerStore.darkTheme
         )
         findViewById<Button>(R.id.btnToggle).text = if (snapshot.running) "暂停" else "开始"
-        findViewById<Button>(R.id.btnLap).isEnabled = TimerStore.mode == TimerMode.STOPWATCH
+        findViewById<Button>(R.id.btnLap).isEnabled = stopwatch
+        findViewById<Button>(R.id.btnMinus).isEnabled = !stopwatch
+        findViewById<Button>(R.id.btnPlus).isEnabled = !stopwatch
 
-        val selected = Color.parseColor("#6C8CFF")
-        val normal = Color.parseColor("#33384C")
-        listOf(R.id.btnModeCountdown to TimerMode.COUNTDOWN,
-               R.id.btnModeStopwatch to TimerMode.STOPWATCH,
-               R.id.btnModePomodoro to TimerMode.POMODORO).forEach { (id, mode) ->
-            findViewById<Button>(id).setBackgroundColor(if (TimerStore.mode == mode) selected else normal)
+        countdownPresets.forEach { (id, minutes) ->
+            colorButton(id, TimerStore.countdownMinutes == minutes)
+        }
+        repeatOptions.forEach { (id, total) ->
+            colorButton(id, TimerStore.repeatTotal == total)
+        }
+        alphaOptions.forEach { (id, percent) ->
+            colorButton(id, TimerStore.overlayAlpha == percent)
         }
 
+        listOf(
+            R.id.btnModeCountdown to TimerMode.COUNTDOWN,
+            R.id.btnModeStopwatch to TimerMode.STOPWATCH,
+            R.id.btnModePomodoro to TimerMode.POMODORO
+        ).forEach { (id, mode) ->
+            colorButton(id, TimerStore.mode == mode)
+        }
+
+        val lapView = findViewById<TextView>(R.id.tvLaps)
+        lapView.visibility = if (stopwatch && TimerStore.laps.isNotEmpty()) View.VISIBLE else View.GONE
+        lapView.text = lapSummary()
+
+        val overlayGranted = Settings.canDrawOverlays(this)
         findViewById<TextView>(R.id.tvStatus).text =
-            if (Settings.canDrawOverlays(this)) "✓ 悬浮窗权限已授予" else "✗ 需要悬浮窗权限才能显示浮窗"
+            if (overlayGranted) "✓ 悬浮窗权限已授予" else "✗ 需要悬浮窗权限才能显示浮窗"
         findViewById<TextView>(R.id.tvStatus).setTextColor(
-            Color.parseColor(if (Settings.canDrawOverlays(this)) "#4CAF7D" else "#FF7A90")
+            if (overlayGranted) Color.parseColor("#4CAF7D") else Color.parseColor("#FF7A90")
         )
+    }
+
+    private fun colorButton(id: Int, selected: Boolean) {
+        val button = findViewById<Button>(id)
+        val target = if (selected) selectedColor else normalColor
+        if (button.tag != target) {
+            button.tag = target
+            button.setBackgroundColor(target)
+        }
+    }
+
+    private fun lapSummary(): String {
+        val laps = TimerStore.laps
+        if (laps.isEmpty()) return ""
+        val builder = StringBuilder("计次记录（最新在前）")
+        laps.take(5).forEachIndexed { index, split ->
+            builder.append("\n#").append(laps.size - index).append("   ")
+                .append(TimerStore.formatStopwatch(split))
+        }
+        laps.minOrNull()?.let {
+            builder.append("\n最快 ").append(TimerStore.formatStopwatch(it))
+        }
+        return builder.toString()
     }
 
     private fun updatePermissionUi() {
         findViewById<View>(R.id.btnPermission).visibility =
             if (Settings.canDrawOverlays(this)) View.GONE else View.VISIBLE
+        syncDurationInputs()
+    }
+
+    private fun syncDurationInputs() {
         findViewById<EditText>(R.id.etCountdown).setText(TimerStore.countdownMinutes.toString())
         findViewById<EditText>(R.id.etPomoWork).setText((TimerStore.phaseMinutes[PomodoroPhase.WORK] ?: 25).toString())
         findViewById<EditText>(R.id.etPomoShort).setText((TimerStore.phaseMinutes[PomodoroPhase.SHORT] ?: 5).toString())

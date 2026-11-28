@@ -23,7 +23,6 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.Button
-import android.widget.LinearLayout
 import kotlin.math.abs
 
 /** Foreground service that owns the draggable overlay window and drives the timer. */
@@ -32,8 +31,10 @@ class FloatingTimerService : Service() {
     companion object {
         const val ACTION_TOGGLE = "com.ippceo.floattimer.TOGGLE"
         const val ACTION_RESET = "com.ippceo.floattimer.RESET"
+        const val ACTION_ADD_MINUTE = "com.ippceo.floattimer.ADD_MINUTE"
         const val ACTION_CLOSE = "com.ippceo.floattimer.CLOSE"
         private const val CHANNEL_ID = "floattimer_channel"
+        private const val ALERT_CHANNEL_ID = "floattimer_alert"
         private const val NOTIFY_ID = 1001
         private const val ALERT_ID = 1002
     }
@@ -63,7 +64,7 @@ class FloatingTimerService : Service() {
     override fun onCreate() {
         super.onCreate()
         TimerStore.load(this)
-        createNotificationChannel()
+        createNotificationChannels()
         startForeground(NOTIFY_ID, buildNotification())
         if (!Settings.canDrawOverlays(this)) {
             stopSelf()
@@ -77,6 +78,7 @@ class FloatingTimerService : Service() {
         when (intent?.action) {
             ACTION_TOGGLE -> TimerStore.toggle()
             ACTION_RESET -> TimerStore.reset()
+            ACTION_ADD_MINUTE -> TimerStore.adjustMinutes(1)
             ACTION_CLOSE -> stopSelf()
         }
         updateOverlay()
@@ -87,15 +89,33 @@ class FloatingTimerService : Service() {
 
     /* ---------------- notification ---------------- */
 
-    private fun createNotificationChannel() {
+    private fun createNotificationChannels() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-        val channel = NotificationChannel(
-            CHANNEL_ID,
-            "FloatTimer 计时通知",
-            NotificationManager.IMPORTANCE_LOW
-        ).apply { description = "悬浮计时器运行状态与结束提醒" }
-        getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+        val manager = getSystemService(NotificationManager::class.java)
+        manager.createNotificationChannel(
+            NotificationChannel(CHANNEL_ID, "FloatTimer 运行状态", NotificationManager.IMPORTANCE_LOW)
+                .apply {
+                    description = "悬浮计时器的常驻运行状态"
+                    setShowBadge(false)
+                }
+        )
+        manager.createNotificationChannel(
+            NotificationChannel(ALERT_CHANNEL_ID, "计时结束提醒", NotificationManager.IMPORTANCE_HIGH)
+                .apply {
+                    description = "倒计时或番茄钟结束时的桌面提醒"
+                    setSound(null, null)
+                    enableVibration(false)
+                    setShowBadge(true)
+                }
+        )
     }
+
+    private fun servicePending(action: String, requestCode: Int): PendingIntent =
+        PendingIntent.getService(
+            this, requestCode,
+            Intent(this, FloatingTimerService::class.java).setAction(action),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
 
     private fun buildNotification(): Notification {
         val openApp = PendingIntent.getActivity(
@@ -103,12 +123,7 @@ class FloatingTimerService : Service() {
             Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
-        val toggleIntent = Intent(this, FloatingTimerService::class.java).setAction(ACTION_TOGGLE)
-        val togglePending = PendingIntent.getService(
-            this, 1, toggleIntent,
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        )
-
+        val snapshot = TimerStore.snapshot()
         val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             Notification.Builder(this, CHANNEL_ID)
         } else {
@@ -116,14 +131,26 @@ class FloatingTimerService : Service() {
             Notification.Builder(this)
         }
 
-        return builder
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
+        builder
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle("FloatTimer 悬浮计时器")
-            .setContentText(TimerStore.snapshot().text)
+            .setContentText("${snapshot.text} · ${snapshot.sub}")
             .setContentIntent(openApp)
             .setOngoing(true)
-            .addAction(android.R.drawable.ic_media_pause, "开始/暂停", togglePending)
-            .build()
+            .setOnlyAlertOnce(true)
+            .setCategory(Notification.CATEGORY_SERVICE)
+            .addAction(android.R.drawable.ic_media_pause, "开始/暂停", servicePending(ACTION_TOGGLE, 1))
+            .addAction(android.R.drawable.ic_menu_revert, "重置", servicePending(ACTION_RESET, 2))
+
+        if (TimerStore.mode != TimerMode.STOPWATCH) {
+            builder.setProgress(100, (snapshot.progress * 100).toInt().coerceIn(0, 100), false)
+            builder.addAction(android.R.drawable.ic_input_add, "+1 分钟", servicePending(ACTION_ADD_MINUTE, 3))
+        }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            @Suppress("DEPRECATION")
+            builder.setPriority(Notification.PRIORITY_LOW)
+        }
+        return builder.build()
     }
 
     private fun updateNotificationIfNeeded() {
@@ -136,24 +163,33 @@ class FloatingTimerService : Service() {
     private fun showCompletionNotification() {
         if (!TimerStore.notifications) return
         val openApp = PendingIntent.getActivity(
-            this, 2,
+            this, 4,
             Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
         val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            Notification.Builder(this, CHANNEL_ID)
+            Notification.Builder(this, ALERT_CHANNEL_ID)
         } else {
             @Suppress("DEPRECATION")
             Notification.Builder(this)
         }
-        val notification = builder
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
-            .setContentTitle("计时结束")
-            .setContentText(if (TimerStore.mode == TimerMode.POMODORO) "进入下一阶段：${TimerStore.phase.label}" else "时间到，休息一下吧")
+        builder
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(if (TimerStore.mode == TimerMode.POMODORO) "进入下一阶段" else "计时结束")
+            .setContentText(
+                if (TimerStore.mode == TimerMode.POMODORO) "现在是：${TimerStore.phase.label}"
+                else "时间到，休息一下吧"
+            )
             .setContentIntent(openApp)
+            .setCategory(Notification.CATEGORY_ALARM)
             .setAutoCancel(true)
-            .build()
-        getSystemService(NotificationManager::class.java).notify(ALERT_ID, notification)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            builder.setTimeoutAfter(60_000L)
+        } else {
+            @Suppress("DEPRECATION")
+            builder.setPriority(Notification.PRIORITY_HIGH)
+        }
+        getSystemService(NotificationManager::class.java).notify(ALERT_ID, builder.build())
     }
 
     /* ---------------- overlay ---------------- */
@@ -162,6 +198,7 @@ class FloatingTimerService : Service() {
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         val view = LayoutInflater.from(this).inflate(R.layout.overlay, null)
         overlayView = view
+        view.alpha = TimerStore.overlayAlpha.coerceIn(40, 100) / 100f
 
         val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
@@ -188,12 +225,17 @@ class FloatingTimerService : Service() {
         attachTouch(view)
         bindOverlayButtons(view)
         updateOverlay()
+        view.post { clampIntoBounds(view) }
     }
 
     private fun setExpanded(value: Boolean) {
         expanded = value
-        overlayView?.findViewById<View>(R.id.collapsedContainer)?.visibility = if (value) View.GONE else View.VISIBLE
-        overlayView?.findViewById<View>(R.id.expandedContainer)?.visibility = if (value) View.VISIBLE else View.GONE
+        val view = overlayView ?: return
+        view.findViewById<View>(R.id.collapsedContainer).visibility = if (value) View.GONE else View.VISIBLE
+        view.findViewById<View>(R.id.expandedContainer).visibility = if (value) View.VISIBLE else View.GONE
+        view.post {
+            if (value) clampIntoBounds(view) else snapToEdge(view)
+        }
     }
 
     private fun attachTouch(view: View) {
@@ -220,16 +262,47 @@ class FloatingTimerService : Service() {
                     moved
                 }
                 MotionEvent.ACTION_UP -> {
-                    if (moved) {
-                        TimerStore.overlayX = params.x
-                        TimerStore.overlayY = params.y
-                        TimerStore.save()
-                    }
+                    if (moved) snapToEdge(v)
                     moved
                 }
                 else -> false
             }
         }
+    }
+
+    /** Stick the window to the nearest horizontal edge and keep it fully on screen. */
+    private fun snapToEdge(view: View) {
+        val params = layoutParams ?: return
+        val metrics = resources.displayMetrics
+        val width = view.width.takeIf { it > 0 } ?: return
+        val height = view.height.takeIf { it > 0 } ?: return
+        val maxX = (metrics.widthPixels - width).coerceAtLeast(0)
+        val maxY = (metrics.heightPixels - height).coerceAtLeast(0)
+        params.x = if (params.x + width / 2 < metrics.widthPixels / 2) 0 else maxX
+        params.y = params.y.coerceIn(0, maxY)
+        runCatching { windowManager?.updateViewLayout(view, params) }
+        savePosition(params.x, params.y)
+    }
+
+    private fun clampIntoBounds(view: View) {
+        val params = layoutParams ?: return
+        val metrics = resources.displayMetrics
+        val width = view.width.takeIf { it > 0 } ?: return
+        val height = view.height.takeIf { it > 0 } ?: return
+        val newX = params.x.coerceIn(0, (metrics.widthPixels - width).coerceAtLeast(0))
+        val newY = params.y.coerceIn(0, (metrics.heightPixels - height).coerceAtLeast(0))
+        if (newX != params.x || newY != params.y) {
+            params.x = newX
+            params.y = newY
+            runCatching { windowManager?.updateViewLayout(view, params) }
+            savePosition(newX, newY)
+        }
+    }
+
+    private fun savePosition(x: Int, y: Int) {
+        TimerStore.overlayX = x
+        TimerStore.overlayY = y
+        TimerStore.save()
     }
 
     private fun bindOverlayButtons(view: View) {
@@ -243,6 +316,14 @@ class FloatingTimerService : Service() {
         }
         view.findViewById<Button>(R.id.btnOLap).setOnClickListener {
             TimerStore.addLap()
+            updateOverlay()
+        }
+        view.findViewById<Button>(R.id.btnOMinus).setOnClickListener {
+            TimerStore.adjustMinutes(-1)
+            updateOverlay()
+        }
+        view.findViewById<Button>(R.id.btnOPlus).setOnClickListener {
+            TimerStore.adjustMinutes(1)
             updateOverlay()
         }
         view.findViewById<Button>(R.id.btnOModeCountdown).setOnClickListener {
@@ -260,6 +341,7 @@ class FloatingTimerService : Service() {
 
     private fun updateOverlay() {
         val view = overlayView ?: return
+        view.alpha = TimerStore.overlayAlpha.coerceIn(40, 100) / 100f
         val snapshot = TimerStore.snapshot()
         view.findViewById<TimerDialView>(R.id.dialCollapsed).update(
             snapshot.text, snapshot.progress, "", snapshot.finished, TimerStore.darkTheme
@@ -270,6 +352,9 @@ class FloatingTimerService : Service() {
         view.findViewById<Button>(R.id.btnOToggle).text = if (snapshot.running) "暂停" else "开始"
         view.findViewById<Button>(R.id.btnOLap).visibility =
             if (TimerStore.mode == TimerMode.STOPWATCH) View.VISIBLE else View.GONE
+        val canAdjust = TimerStore.mode != TimerMode.STOPWATCH
+        view.findViewById<Button>(R.id.btnOMinus).visibility = if (canAdjust) View.VISIBLE else View.GONE
+        view.findViewById<Button>(R.id.btnOPlus).visibility = if (canAdjust) View.VISIBLE else View.GONE
     }
 
     /* ---------------- alerts ---------------- */
