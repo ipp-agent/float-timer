@@ -58,17 +58,26 @@ jobs:
             mkdir -p "$RUNNER_TEMP/sigcheck"
             echo ok > "$RUNNER_TEMP/sigcheck/a.txt"
             jar cf "$RUNNER_TEMP/sigcheck/a.jar" -C "$RUNNER_TEMP/sigcheck" a.txt
+            # keystore 里实际的私钥别名，KEY_ALIAS 写错时自动纠正（单私钥条目时安全）
+            ENTRY_ALIAS=$(keytool -list -keystore "$KEYSTORE_PATH" -storepass "$STORE_PASS" 2>/dev/null \
+              | awk -F', ' '/PrivateKeyEntry/{print $1}' | head -1)
             check_key() {
-              jarsigner -keystore "$KEYSTORE_PATH" -storepass "$STORE_PASS" -keypass "$1" \
-                -signedjar "$RUNNER_TEMP/sigcheck/signed.jar" "$RUNNER_TEMP/sigcheck/a.jar" "$ALIAS" > /dev/null 2>&1
+              jarsigner -keystore "$KEYSTORE_PATH" -storepass "$STORE_PASS" -keypass "$2" \
+                -signedjar "$RUNNER_TEMP/sigcheck/signed.jar" "$RUNNER_TEMP/sigcheck/a.jar" "$1" > /dev/null 2>&1
             }
-            if check_key "$KEY_PASS"; then
+            FOUND=""
+            for A in "$ALIAS" "$ENTRY_ALIAS"; do
+              [ -z "$A" ] && continue
+              for P in "$KEY_PASS" "$STORE_PASS"; do
+                if check_key "$A" "$P"; then FOUND="$A|$P"; break 2; fi
+              done
+            done
+            if [ -n "$FOUND" ]; then
+              ALIAS="${FOUND%%|*}"
+              KEY_PASS="${FOUND#*|}"
               echo "组织签名密钥校验通过"
-            elif check_key "$STORE_PASS"; then
-              echo "KEY_PASSWORD 无法解锁私钥，已改用 keystore 密码作为密钥密码（PKCS12 两者必须一致）"
-              KEY_PASS="$STORE_PASS"
             else
-              echo "::error::KEY_PASSWORD 与 keystore 密码均无法解锁私钥，请检查 KEY_PASSWORD"
+              echo "::error::无法用 KEY_ALIAS / KEY_PASSWORD 解锁 keystore 中的私钥"
               echo "--- keystore entries (alias / type) ---"
               keytool -list -keystore "$KEYSTORE_PATH" -storepass "$STORE_PASS" | head -20
               echo "--- jarsigner output with store password ---"
