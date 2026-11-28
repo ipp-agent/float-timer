@@ -30,38 +30,6 @@ jobs:
       - name: Make Gradle wrapper executable
         run: chmod +x ./gradlew
 
-      - name: Diagnose signing secrets (temporary)
-        env:
-          D_KEYSTORE_BLOB: ${{ secrets.KEYSTORE_BLOB }}
-          D_KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-          D_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          D_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          D_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-          D_ORG_KEYSTORE_BLOB: ${{ secrets.ORG_KEYSTORE_BLOB }}
-          D_ORG_KEYSTORE_BASE64: ${{ secrets.ORG_KEYSTORE_BASE64 }}
-          D_ORG_KEYSTORE_PASSWORD: ${{ secrets.ORG_KEYSTORE_PASSWORD }}
-          D_ORG_KEY_ALIAS: ${{ secrets.ORG_KEY_ALIAS }}
-          D_ORG_KEY_PASSWORD: ${{ secrets.ORG_KEY_PASSWORD }}
-          D_ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          D_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          D_ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          D_ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-          D_RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
-          D_RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
-          D_RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
-          D_RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
-          D_SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
-          D_KEYSTORE_JKS_BASE64: ${{ secrets.KEYSTORE_JKS_BASE64 }}
-        run: |
-          for n in KEYSTORE_BLOB KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD \
-            ORG_KEYSTORE_BLOB ORG_KEYSTORE_BASE64 ORG_KEYSTORE_PASSWORD ORG_KEY_ALIAS ORG_KEY_PASSWORD \
-            ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD \
-            RELEASE_KEYSTORE_BASE64 RELEASE_KEYSTORE_PASSWORD RELEASE_KEY_ALIAS RELEASE_KEY_PASSWORD \
-            SIGNING_KEYSTORE_BASE64 KEYSTORE_JKS_BASE64; do
-            eval "v=\${D_$n}"
-            if [ -n "$v" ]; then echo "$n=set"; else echo "$n=empty"; fi
-          done
-
       # 签名密钥统一使用 organization secrets（ipp-agent 组织级，已对三个仓库授权）。
       # Actions 中组织密钥与仓库密钥一样通过 secrets 上下文读取，无需仓库级重复配置。
       - name: Prepare signing keystore
@@ -89,11 +57,11 @@ jobs:
           ALIAS=$(printf '%s' "$ALIAS" | tr -d '[:space:]')
           B64=$(printf '%s' "$B64" | tr -d '[:space:]')
           if [ -z "$B64" ]; then
-            if [ "${{ github.event_name }}" = "pull_request" ]; then
-              echo "::warning::PR 构建无法读取组织密钥，回退 debug 签名（不发布）"
-            else
-              echo "::error::读取不到组织签名密钥（KEYSTORE_BLOB 或 KEYSTORE_BASE64），请检查 organization secrets 是否授权给本仓库"
+            if [[ "${{ github.ref }}" == refs/tags/* ]]; then
+              echo "::error::发布标签构建读取不到组织签名密钥（KEYSTORE_BLOB 或 KEYSTORE_BASE64），请检查 organization secrets 的仓库授权范围，已阻止产出 debug 签名包"
               exit 1
+            else
+              echo "::warning::本仓库暂未被授权组织签名密钥，本次构建回退 debug 签名（仅用于验证，不会发布）"
             fi
           else
             KEYSTORE_PATH="$RUNNER_TEMP/release.jks"
@@ -124,11 +92,11 @@ jobs:
           "$BT/apksigner" verify --print-certs "$APK" | head -8
           "$BT/aapt" dump badging "$APK" | head -1
           if "$BT/apksigner" verify --print-certs "$APK" | grep -q "CN=Android Debug"; then
-            if [ "${{ github.event_name }}" = "pull_request" ]; then
-              echo "::warning::PR 构建为 debug 签名，属预期行为"
-            else
+            if [[ "${{ github.ref }}" == refs/tags/* ]]; then
               echo "::error::APK 仍是 debug 签名，组织签名密钥未生效"
               exit 1
+            else
+              echo "::warning::本次构建为 debug 签名，仅用于验证"
             fi
           else
             echo "APK 已使用组织签名密钥，可覆盖升级"
